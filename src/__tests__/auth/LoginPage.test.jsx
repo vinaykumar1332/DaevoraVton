@@ -86,7 +86,9 @@ describe('login flow', () => {
     // the credentials went to the server, and nothing is kept in browser storage
     expect(server).toHaveBeenCalledWith('/api/login', expect.objectContaining({ method: 'POST' }));
     expect(sessionStorage.length).toBe(0);
-    expect(localStorage.length).toBe(0);
+    // only the non-secret "signed in" hint the pre-paint theme script reads
+    expect(Object.keys(localStorage)).toEqual(['fr.signedIn']);
+    expect(localStorage.getItem('fr.signedIn')).toBe('1');
   });
 
   it('shows the server message when sign-in is rate limited or not configured', async () => {

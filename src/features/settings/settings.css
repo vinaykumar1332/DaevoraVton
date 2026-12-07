@@ -1,0 +1,220 @@
+.set {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+  max-width: 46rem;
+  margin: 0 auto;
+}
+.set-head h1 {
+  margin: 0;
+  font-size: var(--ds-text-xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.set-head p {
+  margin: 0.2rem 0 0;
+  font-size: var(--ds-text-sm);
+  color: var(--ds-ink-2);
+}
+
+/* theme picker: mini previews that render in their own palette */
+.set-themes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin-bottom: 0.4rem;
+}
+.set-theme {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.55rem;
+  border: 1px solid var(--ds-line);
+  background: var(--ds-glass-2);
+  color: var(--ds-ink);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color var(--ds-dur) var(--ds-ease),
+    box-shadow var(--ds-dur) var(--ds-ease),
+    transform var(--ds-dur) var(--ds-spring);
+}
+.set-theme:hover {
+  transform: translateY(-2px);
+  border-color: var(--ds-line-strong);
+}
+.set-theme[aria-checked='true'] {
+  border-color: var(--ds-ink);
+  box-shadow: 0 0 0 1px var(--ds-ink), var(--ds-shadow-sm);
+}
+.set-theme:focus-visible {
+  outline: none;
+  box-shadow: var(--ds-focus);
+}
+.set-preview {
+  --pv-bg: #eceef1;
+  --pv-side: #ffffff;
+  --pv-ink: #0a0a0a;
+  display: flex;
+  gap: 4px;
+  height: 4.5rem;
+  padding: 5px;
+  background: var(--pv-bg);
+  border: 1px solid rgb(0 0 0 / 0.08);
+}
+.set-theme[data-preview='dark'] .set-preview {
+  --pv-bg: #0a0a0b;
+  --pv-side: #18181b;
+  --pv-ink: #f2f2f2;
+}
+.set-theme[data-preview='system'] .set-preview {
+  background: linear-gradient(115deg, #eceef1 50%, #0a0a0b 50%);
+}
+.set-preview-side {
+  width: 28%;
+  background: var(--pv-side);
+}
+.set-preview-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+}
+.set-preview-main i {
+  height: 6px;
+  background: var(--pv-ink);
+  opacity: 0.85;
+}
+.set-preview-main i:nth-child(2) {
+  width: 70%;
+  opacity: 0.35;
+}
+.set-preview-main i:nth-child(3) {
+  width: 45%;
+  opacity: 0.2;
+}
+.set-theme-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.set-theme-label svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+/* account list */
+.set-list {
+  margin: 0;
+}
+.set-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--ds-line);
+}
+.set-list div:first-child {
+  border-top: 0;
+}
+.set-list dt {
+  font-size: 0.85rem;
+  color: var(--ds-ink-2);
+}
+.set-list dd {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.set-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+.set-num svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+/* shortcuts */
+.set-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  color: var(--ds-ink-2);
+}
+.set-keys li {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.set-keys li > span {
+  min-width: 6.5rem;
+  color: var(--ds-ink);
+}
+.set-keys kbd {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--ds-line-strong);
+  border-bottom-width: 2px;
+  background: var(--ds-glass-2);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* phones: three compact tiles while they fit, a list below that */
+@media (max-width: 560px) {
+  .set-preview {
+    height: 3.25rem;
+  }
+  .set-theme {
+    padding: 0.4rem;
+  }
+}
+@media (max-width: 360px) {
+  .set-themes {
+    grid-template-columns: 1fr;
+  }
+  .set-theme {
+    flex-direction: row;
+    align-items: center;
+  }
+  .set-preview {
+    width: 5rem;
+    height: 2.75rem;
+  }
+}
+/* long values (emails) wrap instead of pushing the layout */
+@media (max-width: 480px) {
+  .set-list div {
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+}
+/* phones in landscape: short screen */
+@media (max-height: 520px) and (orientation: landscape) {
+  .set {
+    gap: 0.6rem;
+  }
+  .set-preview {
+    height: 2.75rem;
+  }
+}
+@media (hover: none) {
+  .set-theme:hover {
+    transform: none;
+  }
+}

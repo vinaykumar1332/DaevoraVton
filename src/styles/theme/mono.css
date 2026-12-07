@@ -1,0 +1,336 @@
+/* =====================================================================
+   Monochrome bridge: points every legacy variable (studio.css, ui.css,
+   styles.css) at the design tokens, then gives the app shell the glass
+   finish. Loaded last, so light/dark is controlled by tokens.css alone.
+   ===================================================================== */
+
+:root:root {
+  /* studio.css palette */
+  --paper: var(--ds-paper);
+  --panel: var(--ds-surface);
+  --line: var(--ds-line-strong);
+  --ink: var(--ds-ink);
+  --ink-2: var(--ds-ink-2);
+  --marker: var(--ds-ink);
+  --marker-ink: var(--ds-ink);
+  --marker-wash: var(--ds-wash);
+  --chalk: var(--ds-on-ink);
+  --bg: var(--ds-paper);
+  --surface: var(--ds-surface);
+  --focus-ring: var(--ds-focus);
+
+  /* legacy app-* palette */
+  --app-border: var(--ds-line-strong);
+  --app-muted: var(--ds-ink-2);
+  --app-accent: var(--ds-ink);
+  --app-accent-soft: var(--ds-wash);
+  --app-radius: var(--ds-radius);
+
+  /* fr-* palette */
+  --fr-navy: var(--ds-ink);
+  --fr-bg: var(--ds-paper);
+  --fr-surface: var(--ds-white);
+  --fr-field: var(--ds-surface);
+  --fr-border: var(--ds-line-strong);
+  --fr-text: var(--ds-ink);
+  --fr-muted: var(--ds-ink-2);
+  --fr-pink: var(--ds-ink);
+  --fr-pink-soft: var(--ds-wash);
+  --fr-accent: var(--ds-ink);
+  --fr-accent-soft: var(--ds-wash);
+  --fr-accent-line: var(--ds-line-strong);
+  --fr-radius-sm: var(--ds-radius);
+  --fr-radius-md: var(--ds-radius);
+  --fr-radius-lg: var(--ds-radius);
+  --fr-focus: var(--ds-focus);
+}
+
+html,
+body {
+  background: var(--ds-paper);
+  color: var(--ds-ink);
+}
+
+/* ---------- shell ---------- */
+.shell {
+  background:
+    radial-gradient(60rem 40rem at 0% 0%, var(--ds-white), transparent 60%),
+    var(--ds-paper);
+  color: var(--ds-ink);
+}
+
+.sidebar {
+  background: var(--ds-glass);
+  border-right: 1px solid var(--ds-line);
+  box-shadow: var(--ds-gloss);
+  backdrop-filter: var(--ds-blur);
+  -webkit-backdrop-filter: var(--ds-blur);
+}
+.sb-head,
+.sb-drawer-head {
+  border-bottom: 1px solid var(--ds-line);
+}
+.brand-mark {
+  background: var(--ds-ink);
+  color: var(--ds-on-ink);
+}
+.brand-mark svg {
+  stroke: currentColor;
+}
+
+.topbar-mobile {
+  background: var(--ds-glass-2);
+  border-bottom: 1px solid var(--ds-line);
+  backdrop-filter: var(--ds-blur);
+  -webkit-backdrop-filter: var(--ds-blur);
+}
+.nav-backdrop {
+  background: var(--ds-overlay);
+}
+
+/* ---------- nav ---------- */
+.nav-item {
+  color: var(--ds-ink-2);
+  transition:
+    background-color var(--ds-dur) var(--ds-ease),
+    color var(--ds-dur) var(--ds-ease),
+    box-shadow var(--ds-dur) var(--ds-ease),
+    padding var(--nav-dur, 0.3s) var(--ease-out-soft, var(--ds-ease));
+}
+.nav-item > svg {
+  transition: transform var(--ds-dur-slow) var(--ds-spring);
+}
+.nav-item:not(.soon):not(.on):hover {
+  background: var(--ds-wash-2);
+  color: var(--ds-ink);
+}
+.nav-item:not(.soon):hover > svg {
+  transform: scale(1.1);
+}
+.nav-item.on {
+  background: var(--ds-ink);
+  color: var(--ds-on-ink);
+  box-shadow: var(--ds-shadow-sm);
+}
+.nav-item.on > svg {
+  color: var(--ds-on-ink);
+}
+.nav-badge {
+  margin-left: auto;
+  min-width: 1.3rem;
+  height: 1.3rem;
+  padding: 0 0.35rem;
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ds-on-ink);
+  background: var(--ds-ink);
+  animation: ui-pulse 2s ease-out infinite;
+}
+.nav-item.on .nav-badge {
+  color: var(--ds-on-status);
+  background: var(--ds-warn);
+  box-shadow: 0 0 0 2px var(--ds-ink);
+}
+.sidebar[data-collapsed='true'] .nav-badge {
+  position: absolute;
+  top: 0.15rem;
+  left: calc(50% + 0.25rem);
+  min-width: 1rem;
+  height: 1rem;
+  margin: 0;
+  padding: 0 0.2rem;
+  font-size: 0.58rem;
+  border: 2px solid var(--ds-surface);
+}
+.sidebar[data-collapsed='true'] .nav-item::after,
+.sidebar[data-collapsed='true'] .nav-item::before {
+  background: var(--ds-ink);
+  color: var(--ds-on-ink);
+}
+
+/* ---------- account footer ---------- */
+.sb-footer {
+  border-top: 1px solid var(--ds-line);
+}
+.sb-avatar {
+  background: var(--ds-ink);
+  color: var(--ds-on-ink);
+}
+.sb-credits b,
+.credit-chip b {
+  background: var(--ds-wash-2);
+  color: var(--ds-ink);
+}
+.sb-signout,
+.sb-toggle,
+.sb-theme {
+  color: var(--ds-ink-2);
+  transition: background-color var(--ds-dur) var(--ds-ease), color var(--ds-dur) var(--ds-ease);
+}
+.sb-signout:hover,
+.sb-toggle:hover,
+.sb-theme:hover {
+  color: var(--ds-ink);
+  background: var(--ds-wash-2);
+}
+.sb-theme {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.sb-theme svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  transition: transform var(--ds-dur-slow) var(--ds-spring);
+}
+.sb-theme:hover svg {
+  transform: rotate(-20deg) scale(1.08);
+}
+.credit-chip {
+  background: var(--ds-glass-2);
+  border: 1px solid var(--ds-line);
+  color: var(--ds-ink);
+}
+
+/* ---------- scrolling ----------
+   The shell is locked to the viewport (100vh, overflow hidden) so the chat can size itself.
+   Every other page scrolls inside .content instead of being clipped. */
+.body > .content {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ds-line-strong) transparent;
+}
+.body > .content::-webkit-scrollbar {
+  width: 10px;
+}
+.body > .content::-webkit-scrollbar-thumb {
+  background: var(--ds-line-strong);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+.body > .content::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ds-ink-3);
+}
+@media (max-width: 900px) {
+  /* phones: the whole document scrolls (shell height is auto there) */
+  .body > .content {
+    overflow: visible;
+    padding-left: max(0.9rem, env(safe-area-inset-left));
+    padding-right: max(0.9rem, env(safe-area-inset-right));
+    padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+  }
+  /* notch / status bar and rounded corners */
+  .topbar-mobile {
+    padding-top: env(safe-area-inset-top);
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+  }
+  .sidebar {
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+}
+
+/* phones in landscape: the drawer must scroll instead of clipping its footer */
+@media (max-height: 520px) and (orientation: landscape) {
+  .sidebar {
+    overflow-y: auto;
+  }
+  .nav-group + .nav-group {
+    margin-top: 0.4rem;
+  }
+}
+
+/* touch: no sticky hover effects in the nav */
+@media (hover: none) {
+  .nav-item:not(.soon):hover > svg {
+    transform: none;
+  }
+}
+
+/* ---------- page transition ---------- */
+.page-enter {
+  animation: mono-page-in var(--ds-dur-slow) var(--ds-ease) both;
+}
+@keyframes mono-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* ---------- shadcn primitives (cards, inputs) pick up the glass finish ---------- */
+[data-slot='card'] {
+  background: var(--ds-glass);
+  border-color: var(--ds-glass-border);
+  box-shadow: var(--ds-shadow-md);
+  backdrop-filter: var(--ds-blur);
+  -webkit-backdrop-filter: var(--ds-blur);
+}
+[data-slot='input'],
+[data-slot='textarea'] {
+  background: var(--ds-glass-2);
+  color: var(--ds-ink);
+}
+
+/* chat history search: the row shows focus, the bare input inside does not draw its own ring */
+.session-search {
+  transition: background-color var(--ds-dur) var(--ds-ease);
+}
+.session-search:focus-within {
+  background: var(--ds-wash);
+  color: var(--ds-ink);
+}
+.session-search [data-slot='input'],
+.session-search [data-slot='input']:focus-visible {
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+}
+.session-item:hover,
+.session-list li.on {
+  background: var(--ds-wash-2);
+}
+
+/* dark mode: active / solid surfaces are raised glass with a border, not a bright white slab */
+:root[data-theme='dark'] .nav-item.on {
+  background: var(--ds-wash-2);
+  color: var(--ds-ink);
+  box-shadow: inset 0 0 0 1px var(--ds-line-strong), var(--ds-gloss);
+}
+:root[data-theme='dark'] .nav-item.on > svg {
+  color: var(--ds-ink);
+}
+:root[data-theme='dark'] .nav-item.on .nav-badge {
+  color: var(--ds-on-status);
+  background: var(--ds-warn);
+}
+:root[data-theme='dark'] .msg.user .bubble {
+  background: var(--ds-wash-2);
+  color: var(--ds-ink);
+  box-shadow: inset 0 0 0 1px var(--ds-line-strong);
+}
+
+/* status colours: pending badge is orange everywhere */
+.nav-badge {
+  color: var(--ds-on-status);
+  background: var(--ds-warn);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-badge,
+  .page-enter {
+    animation: none;
+  }
+}

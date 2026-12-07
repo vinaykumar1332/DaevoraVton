@@ -5,6 +5,9 @@ vi.mock('@/auth/context/AuthContext.jsx', () => ({ useAuth: () => ({ user: { use
 vi.mock('@/hooks/useCredits.js', () => ({ useCredits: () => ({ credits: { total: 10 }, loading: false, refresh: vi.fn() }) }));
 
 import App from '@/App.jsx';
+import { ThemeProvider } from '@/theme/ThemeContext.jsx';
+
+const renderApp = () => render(<App />, { wrapper: ThemeProvider });
 
 const body = () => document.querySelector('.body');
 const nav = () => screen.getByRole('navigation', { name: 'Main navigation' });
@@ -17,7 +20,7 @@ beforeEach(() => {
 describe('sidebar', () => {
   it('collapses to an icon rail and expands again, remembering the choice', async () => {
     const user = userEvent.setup();
-    const { unmount } = render(<App />);
+    const { unmount } = renderApp();
     expect(body()).not.toHaveClass('sb-collapsed');
     expect(nav()).toHaveAttribute('data-collapsed', 'false');
 
@@ -29,12 +32,12 @@ describe('sidebar', () => {
     expect(JSON.parse(localStorage.getItem('fr.sidebarCollapsed'))).toBe(true);
 
     unmount();
-    render(<App />);
+    renderApp();
     expect(body()).toHaveClass('sb-collapsed'); // remembered after a reload
   });
 
   it('toggles with Ctrl+B', () => {
-    render(<App />);
+    renderApp();
     act(() => {
       fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
     });
@@ -47,7 +50,7 @@ describe('sidebar', () => {
 
   it('shows AI Studio as the only page in the sidebar', async () => {
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
     expect(screen.queryByRole('button', { name: /remove background/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /outfit studio/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /bulk/i })).toBeNull();
@@ -59,7 +62,7 @@ describe('sidebar', () => {
 
   it('sends a hidden page URL back to AI Studio', () => {
     window.history.replaceState(null, '', '/background-remove');
-    render(<App />);
+    renderApp();
     expect(window.location.pathname).toBe('/ai-studio');
   });
 });

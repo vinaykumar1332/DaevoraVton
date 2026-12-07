@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useRoute } from '@/lib/router.js';
 // Chat state sits above the routes, so a running chat job continues while other pages are open.
 import { ChatProvider } from '@/features/chat/ChatProvider.jsx';
-import { LogOut, Menu, PanelLeft, Sparkles, X } from 'lucide-react';
+import { LogOut, Menu, PanelLeft, Settings, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery.js';
 import { useStoredState } from '@/hooks/useStoredState.js';
 import { Toaster } from '@/components/ui/sonner.jsx';
@@ -11,23 +11,30 @@ import { useAuth } from '@/auth/context/AuthContext.jsx';
 import { useCredits } from '@/hooks/useCredits.js';
 import { friendlyError } from '@/lib/messages.js';
 import { formatNumber } from '@/lib/format.js';
+import { ADMIN_API } from '@/api/endpoints.js';
 import PageLoader from '@/components/common/PageLoader.jsx';
+import { BRAND, BrandMark } from '@/components/brand/BrandMark.jsx';
 import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
 
-// Pages that are live in the UI. The others are hidden and their URLs fall back to AI Studio.
-// Their code stays in place: add an id here to bring a page back.
-const LIVE_PAGES = ['ai-studio'];
-const ROUTE_IDS = LIVE_PAGES;
-
-// Sidebar: AI Studio only, for now.
-const NAV = [{ g: 'AI', items: [{ id: 'ai-studio', label: 'AI Studio', hint: 'Chat with the styling assistant', icon: <Sparkles aria-hidden="true" /> }] }];
-
 const ChatStudio = lazy(() => import('@/features/chat/ChatStudio.jsx'));
+const AdminDashboard = lazy(() => import('@/features/admin/AdminDashboard.jsx'));
+const SettingsPage = lazy(() => import('@/features/settings/SettingsPage.jsx'));
 
-/* App = the shell (sidebar, credits, drawer) around AI Studio. */
+const PAGE_TITLES = { 'ai-studio': 'AI Studio', admin: 'Admin Panel', settings: 'Settings' };
+
+/* App = the shell (sidebar, credits, drawer) around AI Studio, Admin Dashboard and Settings. */
 export default function App() {
   const { user, logout } = useAuth();
-  const { active, navigate } = useRoute(ROUTE_IDS);
+  const isAdmin = user?.role === 'admin';
+  const livePages = isAdmin ? ['ai-studio', 'admin', 'settings'] : ['ai-studio', 'settings'];
+  const navGroups = [
+    { g: 'AI', items: [{ id: 'ai-studio', label: 'AI Studio', hint: 'Chat with the styling assistant', icon: <Sparkles aria-hidden="true" /> }] },
+    ...(isAdmin
+      ? [{ g: 'Admin', items: [{ id: 'admin', label: 'Admin Panel', hint: 'Manage clients & distribute credits', icon: <ShieldCheck aria-hidden="true" /> }] }]
+      : []),
+    { g: 'General', items: [{ id: 'settings', label: 'Settings', hint: 'Theme, motion and account', icon: <Settings aria-hidden="true" /> }] },
+  ];
+  const { active, navigate } = useRoute(livePages);
 
   const notifyError = useCallback((err) => {
     const f = friendlyError(err);
@@ -66,9 +73,27 @@ export default function App() {
 
   const { credits, loading: creditsLoading, refresh: refreshCredits } = useCredits(notifyError);
 
+  // Pending-approval badge on the Admin Panel button: a cheap count query, refreshed every 2 minutes.
+  const [pendingCount, setPendingCount] = useState(0);
   useEffect(() => {
-    document.title = 'AI Studio · Fitting Room';
-  }, []);
+    if (!isAdmin) return undefined;
+    let alive = true;
+    const poll = () =>
+      fetch(`${ADMIN_API}?action=summary`, { credentials: 'same-origin' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => alive && d && setPendingCount(d.pendingClients ?? 0))
+        .catch(() => {});
+    poll();
+    const id = setInterval(poll, 120000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [isAdmin]);
+
+  useEffect(() => {
+    document.title = `${PAGE_TITLES[active] ?? 'AI Studio'} · ${BRAND.name}`;
+  }, [active]);
 
   return (
     <ChatProvider onJobSettled={refreshCredits}>
@@ -82,9 +107,9 @@ export default function App() {
             <Menu />
           </button>
           <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32"><path d="M16 4c2 0 3 1.4 3 3 0 1.4-1 2.2-2.2 2.9L16 10.4 26.5 17c1.4.9 1.2 3-1.2 3H6.7c-2.4 0-2.6-2.1-1.2-3L16 10.4" /></svg>
+            <BrandMark />
           </span>
-          <span className="topbar-mobile-title">Fitting Room</span>
+          <span className="topbar-mobile-title">{BRAND.name}</span>
           <button type="button" className="credit-chip" onClick={refreshCredits} disabled={creditsLoading} aria-label={`${credits?.total ?? 'Unknown'} credits. Refresh balance`} title="Credits left. Tap to refresh">
             <b>{creditsLoading ? '…' : (credits?.total != null ? formatNumber(credits.total) : 'n/a')}</b> <span>credits</span>
           </button>
@@ -96,9 +121,9 @@ export default function App() {
           {isMobile && (
             <div className="sb-drawer-head">
               <span className="brand-mark" aria-hidden="true">
-                <svg viewBox="0 0 32 32"><path d="M16 4c2 0 3 1.4 3 3 0 1.4-1 2.2-2.2 2.9L16 10.4 26.5 17c1.4.9 1.2 3-1.2 3H6.7c-2.4 0-2.6-2.1-1.2-3L16 10.4" /></svg>
+                <BrandMark />
               </span>
-              <strong>Fitting Room</strong>
+              <strong>{BRAND.name}</strong>
               <button type="button" className="sb-close" onClick={() => setDrawerOpen(false)} aria-label="Close menu">
                 <X aria-hidden="true" />
               </button>
@@ -108,11 +133,11 @@ export default function App() {
           {!isMobile && (
             <div className="sb-head">
               <span className="brand-mark" aria-hidden="true">
-                <svg viewBox="0 0 32 32"><path d="M16 4c2 0 3 1.4 3 3 0 1.4-1 2.2-2.2 2.9L16 10.4 26.5 17c1.4.9 1.2 3-1.2 3H6.7c-2.4 0-2.6-2.1-1.2-3L16 10.4" /></svg>
+                <BrandMark />
               </span>
               <div className="sb-brand-text">
-                <strong>Fitting Room</strong>
-                <small>Try any look on</small>
+                <strong>{BRAND.name}</strong>
+                <small>{BRAND.tagline}</small>
               </div>
               <button
                 type="button"
@@ -129,26 +154,31 @@ export default function App() {
           )}
 
           {/* Navigation groups */}
-          {NAV.map(({ g, items }) => (
+          {navGroups.map(({ g, items }) => (
             <div className="nav-group" key={g}>
               <div className="nav-title"><span>{g}</span></div>
               {items.map((it) => {
-                const live = LIVE_PAGES.includes(it.id);
+                const live = livePages.includes(it.id);
                 return (
                 <button
                   key={it.id}
                   type="button"
-                  className={`nav-item ${active === it.id ? 'on' : ''} ${live ? '' : 'soon'}`}
+                  className={`nav-item ${it.id === 'admin' ? 'nav-item--admin' : ''} ${active === it.id ? 'on' : ''} ${live ? '' : 'soon'}`}
                   aria-current={active === it.id ? 'page' : undefined}
                   aria-disabled={live ? undefined : true}
                   disabled={!live}
-                  data-tip={live ? it.label : `${it.label} · Coming soon`}
+                  data-tip={live ? (it.id === 'admin' && pendingCount ? `${it.label} · ${pendingCount} pending` : it.label) : `${it.label} · Coming soon`}
                   title={railCollapsed || !live ? undefined : it.hint}
                   onClick={() => live && go(it.id)}
                 >
                   {it.icon}
                   <span className="nav-label">{it.label}</span>
                   {!live && <span className="nav-soon-tag">Soon</span>}
+                  {it.id === 'admin' && pendingCount > 0 && (
+                    <span className="nav-badge" aria-label={`${pendingCount} pending approvals`}>
+                      {pendingCount > 99 ? '99+' : pendingCount}
+                    </span>
+                  )}
                 </button>
                 );
               })}
@@ -192,8 +222,13 @@ export default function App() {
           <ErrorBoundary resetKey={active}>
           <Suspense fallback={<PageLoader />}>
             <div className="page-enter" key={active}>
-              <ChatStudio onNavigate={go} />
-
+              {active === 'admin' && isAdmin ? (
+                <AdminDashboard onCreditsChanged={refreshCredits} onPendingChange={setPendingCount} />
+              ) : active === 'settings' ? (
+                <SettingsPage credits={credits} />
+              ) : (
+                <ChatStudio onNavigate={go} />
+              )}
             </div>
           </Suspense>
           </ErrorBoundary>

@@ -16,7 +16,10 @@ const walk = (dir) =>
     return d.isDirectory() ? walk(p) : [p];
   });
 
-const styleFiles = walk(path.join(srcDir, 'styles')).filter((f) => f.endsWith('.css') && !f.endsWith(path.join('foundation', 'tailwind.css')));
+// Every stylesheet in src (shared styles, the UI kit and feature CSS), except the one that owns the tokens.
+const styleFiles = walk(srcDir).filter(
+  (f) => f.endsWith('.css') && !f.includes(`${path.sep}__tests__${path.sep}`) && !f.endsWith(path.join('foundation', 'tailwind.css'))
+);
 describe('theme tokens', () => {
   it.each(styleFiles)('%s does not redefine shadcn variables', (file) => {
     const css = fs.readFileSync(file, 'utf8');

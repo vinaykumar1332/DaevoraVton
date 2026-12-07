@@ -8,7 +8,8 @@
 //   - only the endpoints the app uses are forwarded (allow-list), nothing else on the account
 //   - OpenAI chat requests may only use the models the app uses
 // Vercel limit: a function accepts a request body of up to 4.5 MB; the client downsizes photos for that.
-import { send, sessionFromReq } from './_auth.js';
+import { send, validateSessionFromReq } from './_auth.js';
+import { computeAgentCost, computeTryonCost, deductClientCredits, refundClientCredits } from '../backend/handlers/credits.js';
 
 const MAX_BODY = 4.5 * 1024 * 1024;
 export const OPENAI_CHAT_MODELS = ['gpt-4o'];
@@ -55,7 +56,8 @@ async function readBody(req) {
  */
 export function makeProxy({ origin, keyName, allow }) {
   return async function handler(req, res) {
-    if (!sessionFromReq(req)) {
+    const session = await validateSessionFromReq(req);
+    if (!session) {
       return send(res, 401, { error: { name: 'SessionExpired', message: 'Please sign in again.' } }, { 'X-Session-Expired': '1' });
     }
 
@@ -75,6 +77,7 @@ export function makeProxy({ origin, keyName, allow }) {
     const headers = { Authorization: `Bearer ${key}` };
     if (req.headers['content-type']) headers['Content-Type'] = req.headers['content-type'];
 
+    let chargedCost = 0;
     try {
       let body;
       if (!['GET', 'HEAD'].includes(req.method)) {
@@ -90,15 +93,34 @@ export function makeProxy({ origin, keyName, allow }) {
             return send(res, 403, { error: { name: 'Forbidden', message: 'This model is not available.' } });
           }
         }
+        if (keyName === 'FASHN_API_KEY' && req.method === 'POST' && /^v1\/(run|agent\/images\/run)$/.test(subPath)) {
+          let parsed = {};
+          try {
+            parsed = JSON.parse(body.toString() || '{}');
+          } catch {}
+          const inp = parsed.inputs || parsed;
+          const mode = inp.generation_mode || inp.mode || 'balanced';
+          const resolution = inp.resolution || '1k';
+          const n = inp.num_samples || 1;
+          chargedCost = subPath === 'v1/run' ? computeTryonCost(mode, resolution, n) : computeAgentCost(mode, resolution);
+          const charge = await deductClientCredits(session.id, chargedCost, `Render (${subPath})`);
+          if (!charge.ok) {
+            return send(res, 429, { error: { name: 'OutOfCredits', message: charge.message || 'Insufficient credits.' } });
+          }
+        }
       }
       const upstream = await fetch(url, { method: req.method, headers, body });
       res.setHeader('Cache-Control', 'no-store');
-      if (!upstream.ok) return sendUpstreamError(res, upstream);
+      if (!upstream.ok) {
+        if (chargedCost > 0) await refundClientCredits(session.id, chargedCost, `Refund: ${subPath} failed`);
+        return sendUpstreamError(res, upstream);
+      }
       res.statusCode = upstream.status;
       const type = upstream.headers.get('content-type');
       if (type) res.setHeader('Content-Type', type);
       res.end(Buffer.from(await upstream.arrayBuffer()));
     } catch (e) {
+      if (chargedCost > 0) await refundClientCredits(session.id, chargedCost, `Refund: ${subPath} error`);
       if (e.status === 413) return send(res, 413, { error: { name: 'PayloadTooLarge', message: 'The photos are too large to send together.' } });
       send(res, 502, { error: { name: 'UnavailableError', message: 'The service could not be reached.' } });
     }
