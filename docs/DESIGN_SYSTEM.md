@@ -155,6 +155,10 @@ Formatting (`@/lib/format.js`): `formatNumber`, `formatCompact` (1.2k), `formatR
 - Login and signup (`api/_auth.js`) validate the identifier and escape `%` / `_` before database `ilike` lookups.
 - Tests: `src/__tests__/api/admin-handler.test.js`.
 
+**Vercel function limit:** the Hobby plan allows 12 functions per deployment, and each `.js` file in `api/` that does not start with `_` is one function (10 today).
+`/api/login`, `/api/signup`, `/api/session` and `/api/logout` share one function, `api/auth.js`, through a rewrite in `vercel.json`.
+Before adding a new endpoint, put it behind an existing function the same way, or keep helpers in `_`-prefixed files.
+
 ---
 
 ## 9. Checks
