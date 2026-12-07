@@ -17,7 +17,22 @@
       "Bash(grep -rnE \"sk-[A-Za-z0-9]{20,}|api[_-]?key\\\\s*[:=]\\\\s*['\\\\\"][^'\\\\\"]{12,}\" src api backend)",
       "Bash(npm audit *)",
       "Bash(node -e \"let s='';process.stdin.on\\('data',d=>s+=d\\).on\\('end',\\(\\)=>{const j=JSON.parse\\(s\\);for\\(const[n,v]of Object.entries\\(j.vulnerabilities||{}\\)\\)console.log\\(v.severity,n,v.range,v.fixAvailable?'fix':'nofix',v.isDirect?'direct':'transitive'\\)}\\)\")",
-      "Bash(git grep *)"
+      "Bash(git grep *)",
+      "Bash(awk '/\\\\{/ {sel=$0} /^[[:space:]]*\\(background|color\\)[^:]*:/ && sel ~ /\\(bubble|composer|cinput|chat-input|msg|\\\\.user|you\\)/ {print NR\": \"sel\" ==> \"$0}' styles/theme/studio.css)",
+      "Bash(grep -rnoE \"\\(bg|text|border\\)-\\(primary|white|black|foreground|background|card|muted\\)[^ \\\\\"'\\\\`]*\" features/chat)",
+      "Bash(awk '/\\\\{/ {sel=$0} /^[[:space:]]*[a-z-]+[[:space:]]*:/ && !/^[[:space:]]*--/ && /#[0-9a-fA-F]{3,6}\\\\b/ {print FILENAME\":\"NR\": \"sel\" ==> \"$0}' theme/studio.css legacy/ui.css legacy/styles.css)",
+      "Bash(grep -nE \"^\\\\s*[a-z-]+\\\\s*:[^;]*#[0-9a-fA-F]{3,6}\\([^0-9a-fA-F]|$\\)\" theme/studio.css legacy/ui.css legacy/styles.css)",
+      "Bash(node \"C:/Users/Admin/AppData/Local/Temp/claude/s/144778976248/scratchpad/restore-status.mjs\" src/styles/theme/studio.css src/styles/legacy/ui.css src/styles/legacy/styles.css)",
+      "Bash(node -e \"const p=require\\('./package.json'\\);console.log\\(p.scripts\\)\")",
+      "Bash(node -e \"let d='';process.stdin.on\\('data',c=>d+=c\\).on\\('end',\\(\\)=>{const j=JSON.parse\\(d\\);for\\(const [n,v] of Object.entries\\(j.vulnerabilities\\)\\){console.log\\(n,v.severity,v.range,'fix:',JSON.stringify\\(v.fixAvailable\\),'via:',v.via.map\\(x=>typeof x==='string'?x:x.title\\).join\\(' | '\\)\\)}}\\)\")",
+      "Bash(node -e \"const p=require\\('./package.json'\\);console.log\\('vite',p.devDependencies?.vite||p.dependencies?.vite,'plugin-react',p.devDependencies?.['@vitejs/plugin-react'],'tailwind-vite',p.devDependencies?.['@tailwindcss/vite']||p.dependencies?.['@tailwindcss/vite']\\)\")",
+      "Bash(grep -viE \"^\\\\s*$\")",
+      "Bash(node -e \"const j=require\\('C:/Users/Admin/AppData/Local/Temp/claude/s/144778976248/scratchpad/vt.json'\\);console.log\\('total',j.numTotalTests,'passed',j.numPassedTests,'failed',j.numFailedTests,'pending',j.numPendingTests,'todo',j.numTodoTests\\);for\\(const f of j.testResults\\){const n=f.assertionResults.filter\\(a=>a.status!=='passed'\\);if\\(n.length\\)console.log\\(f.name,n.map\\(a=>a.status+': '+a.title\\)\\)}\")",
+      "WebSearch",
+      "Bash(grep -v \"^\\\\s*$\")",
+      "Bash(git status *)",
+      "Bash(grep -vE \"node_modules|package-lock|\\\\.\\(png|jpe?g|webp|avif|svg|ico\\)$\")",
+      "Bash(node -p \"const p=require\\('./package.json'\\);['ws','@supabase/supabase-js'].map\\(k=>k+': '+\\(p.dependencies?.[k]?'dependencies ✓':p.devDependencies?.[k]?'devDependencies ✗':'MISSING ✗'\\)\\).join\\('\\\\n'\\)\")"
     ]
   }
 }

@@ -74,7 +74,7 @@ const FALLBACK_TURN = {
 };
 
 /** One call to the chat model. Returns the reply text; HTTP errors throw. */
-async function requestTurn({ messages, openaiKey, signal }) {
+async function requestTurn({ messages, openaiKey, signal, onUsage }) {
   const res = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiKey}` },
@@ -85,6 +85,8 @@ async function requestTurn({ messages, openaiKey, signal }) {
   if (!res.ok) {
     throw new ApiError({ status: res.status, code: upstreamCode(res.status), message: 'The assistant is unavailable. Try again.' });
   }
+  if (data?.usage) onUsage?.(data.usage);
+  if (data?.usage) onUsage?.(data.usage);
   return data?.choices?.[0]?.message?.content ?? '';
 }
 
@@ -117,7 +119,7 @@ export function decideReferences(parsed, { photoCount, newCount, firstNew, hasPr
  * photos: [{id, src}] — session photos in order
  * Returns the standard turn shape plus enginePrompt (prompt + house rules + view rules).
  */
-export async function chatTurn({ history, userText, photos, newCount = 0, lastPrompt, hasPrevious, forcePrevious = false, photoMeta = {}, openaiKey, signal, userId }) {
+export async function chatTurn({ history, userText, photos, newCount = 0, lastPrompt, hasPrevious, forcePrevious = false, photoMeta = {}, openaiKey, signal, userId, onUsage }) {
   const recent = photos.slice(-8);
   const offset = photos.length - recent.length;
   const firstNew = photos.length - newCount + 1;
@@ -182,7 +184,7 @@ export async function chatTurn({ history, userText, photos, newCount = 0, lastPr
   const messages = [{ role: 'system', content: SYSTEM }, ...history, { role: 'user', content }];
   let parsed = null;
   for (let attempt = 1; attempt <= 2 && !parsed; attempt++) {
-    const text = await requestTurn({ messages, openaiKey, signal });
+    const text = await requestTurn({ messages, openaiKey, signal, onUsage });
     const checked = parseTurnReply(text);
     if (checked.ok) parsed = checked.value;
     else console.warn('[assistant] reply rejected', { attempt, reason: checked.reason, sample: String(text ?? '').slice(0, 200) });
@@ -242,7 +244,7 @@ export async function chatTurn({ history, userText, photos, newCount = 0, lastPr
 /**
  * Rewrite the user's short request into a clear, specific instruction.
  */
-export async function enhanceRequest({ text, photoCount, openaiKey, signal }) {
+export async function enhanceRequest({ text, photoCount, openaiKey, signal, onUsage }) {
   const res = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiKey}` },
@@ -264,6 +266,7 @@ export async function enhanceRequest({ text, photoCount, openaiKey, signal }) {
   if (!res.ok) {
     throw new ApiError({ status: res.status, code: upstreamCode(res.status), message: 'The assistant is unavailable. Try again.' });
   }
+  if (data?.usage) onUsage?.(data.usage);
   let parsed = {};
   try {
     parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? '{}');

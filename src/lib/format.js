@@ -11,6 +11,28 @@ export function formatNumber(n, options = {}) {
   }
 }
 
+/** Short compact number, e.g. 12400 → "12.4K". */
+export const formatCompact = (n) => formatNumber(n ?? 0, { notation: 'compact', maximumFractionDigits: 1 });
+
+const RTF = typeof Intl !== 'undefined' && Intl.RelativeTimeFormat ? new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }) : null;
+const REL_UNITS = [
+  [60, 'second', 1],
+  [3600, 'minute', 60],
+  [86400, 'hour', 3600],
+  [604800, 'day', 86400],
+  [2629800, 'week', 604800],
+  [31557600, 'month', 2629800],
+  [Infinity, 'year', 31557600],
+];
+/** Relative time in the viewer's language, e.g. "3 minutes ago", "yesterday". */
+export function formatRelative(ts) {
+  if (!ts) return 'never';
+  const diff = (new Date(ts).getTime() - Date.now()) / 1000;
+  if (Math.abs(diff) < 45) return 'just now';
+  const [, unit, div] = REL_UNITS.find(([limit]) => Math.abs(diff) < limit);
+  return RTF ? RTF.format(Math.round(diff / div), unit) : new Date(ts).toLocaleString();
+}
+
 /** A calendar date in the viewer's own format, e.g. "22 Nov 2026" (en-GB) or "22.11.2026" (de). */
 export function formatDay(ts) {
   try {

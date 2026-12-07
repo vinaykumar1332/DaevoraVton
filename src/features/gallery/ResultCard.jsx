@@ -1,4 +1,5 @@
-﻿import { notify } from '@/lib/notify.js';
+﻿import AiAvatar from '@/components/brand/AiAvatar.jsx';
+import { notify } from '@/lib/notify.js';
 import { Download, Pencil, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { Button } from '@/components/ui/button.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -112,7 +113,7 @@ export default function ResultBubble({ m, onOpen, onTool, onRegenerate, onAttach
 
   return (
     <div className="msg bot">
-      <span className="avatar" aria-hidden="true">✦</span>
+      <AiAvatar className="avatar" still />
       <div className="bubble result">
         <span className="bot-name">{BOT_NAME}</span>
         <p>{m.text}</p>

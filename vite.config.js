@@ -2,12 +2,14 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
-import { loginHandler, sessionHandler, logoutHandler, sessionFromReq, send, authConfigured } from './api/_auth.js';
+import { loginHandler, signupHandler, sessionHandler, logoutHandler, validateSessionFromReq, send, authConfigured } from './api/_auth.js';
 import { FASHN_ALLOW, OPENAI_ALLOW } from './api/_proxy.js';
 import { chatTurnHandler, chatEnhanceHandler } from './backend/handlers/chat.js';
 import { agentJobHandler } from './backend/handlers/job.js';
 import { photoAnalyzeHandler } from './backend/handlers/photo.js';
 import { scoreLookHandler } from './backend/handlers/score.js';
+import { creditsHandler } from './backend/handlers/credits.js';
+import { adminHandler } from './backend/handlers/admin.js';
 
 /**
  * Dev/preview version of the Vercel functions: serves /api/login|session|logout and refuses
@@ -15,11 +17,14 @@ import { scoreLookHandler } from './backend/handlers/score.js';
  */
 function devApi() {
   const allowed = { '/api/render/': FASHN_ALLOW, '/api/assist/': OPENAI_ALLOW };
-  const handle = (req, res, next) => {
+  const handle = async (req, res, next) => {
     const [url] = req.url.split('?');
     if (url === '/api/login') return loginHandler(req, res);
+    if (url === '/api/signup') return signupHandler(req, res);
     if (url === '/api/session') return sessionHandler(req, res);
     if (url === '/api/logout') return logoutHandler(req, res);
+    if (url === '/api/credits') return creditsHandler(req, res);
+    if (url === '/api/admin') return adminHandler(req, res);
     if (url === '/api/chat/turn') return chatTurnHandler(req, res);
     if (url === '/api/chat/enhance') return chatEnhanceHandler(req, res);
     if (url === '/api/job/agent') return agentJobHandler(req, res);
@@ -27,7 +32,7 @@ function devApi() {
     if (url === '/api/quality/score') return scoreLookHandler(req, res);
     const prefix = Object.keys(allowed).find((p) => url.startsWith(p));
     if (!prefix) return next();
-    if (!sessionFromReq(req)) {
+    if (!(await validateSessionFromReq(req))) {
       return send(res, 401, { error: { name: 'SessionExpired', message: 'Please sign in again.' } }, { 'X-Session-Expired': '1' });
     }
     const sub = url.slice(prefix.length);
@@ -45,7 +50,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   // All server-side handlers (auth, chat, job) read process.env at request time.
   // Inject every key the handlers need so devApi() works without a separate backend process.
-  for (const k of ['APP_USERS', 'SESSION_SECRET', 'FASHN_API_KEY', 'OPENAI_API_KEY']) {
+  for (const k of ['APP_USERS', 'SESSION_SECRET', 'FASHN_API_KEY', 'OPENAI_API_KEY', 'SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'AUTO_APPROVE_SIGNUPS']) {
     if (env[k] && !process.env[k]) process.env[k] = env[k];
   }
   if (!authConfigured()) {

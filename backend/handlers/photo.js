@@ -1,8 +1,9 @@
 // Analyzes a single photo with GPT-4o Vision: returns role, type, color, fabric, view.
 // Called immediately on upload so the chat turn already knows what each photo contains.
 import { send } from '../../api/_auth.js';
-import { requireUser } from '../guard.js';
+import { requireActiveUser } from '../guard.js';
 import { upstreamCode } from '../agents/chat.js';
+import { recordClientTokenUsage } from './credits.js';
 
 const MAX_BODY = 20 * 1024 * 1024;
 
@@ -47,7 +48,8 @@ Reply with JSON only. Be concise. If uncertain, omit the field rather than guess
 /** POST /api/photo/analyze — { src: string (data URI or https URL) } → analysis object */
 export async function photoAnalyzeHandler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
-  if (!requireUser(req, res, 'photo')) return;
+  const session = await requireActiveUser(req, res, 'photo');
+  if (!session) return;
   const openaiKey = process.env.OPENAI_API_KEY;
   if (!openaiKey) return send(res, 500, { error: { name: 'UnauthorizedAccess', message: 'OPENAI_API_KEY is not set.' } });
 
@@ -92,6 +94,7 @@ export async function photoAnalyzeHandler(req, res) {
     if (!upstream.ok) {
       return send(res, upstream.status, { error: { name: upstreamCode(upstream.status), message: 'Analysis failed. Try again.' } });
     }
+    recordClientTokenUsage(session.id, data?.usage);
 
     let analysis = {};
     try {

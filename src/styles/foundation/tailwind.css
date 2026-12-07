@@ -3,33 +3,27 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* shadcn/ui theme, mapped to the app's existing palette (see studio.css):
-   ink #0e1a2b, marker blue #1f4fff, chalk pink #ff7aa8, paper #e6eaee, panel #f7f9fa, line #cfd6dd. */
+/* shadcn/ui theme — wired to the B&W glass token set */
 :root {
   --radius: var(--ds-radius);
-  --background: var(--ds-paper);
-  --foreground: var(--ds-ink);
-  --card: var(--ds-surface);
-  --card-foreground: var(--ds-ink);
-  --popover: var(--ds-white);
-  --popover-foreground: var(--ds-ink);
-  --primary: var(--ds-ink);
-  --primary-foreground: var(--ds-white);
-  --secondary: var(--ds-accent-wash);
-  --secondary-foreground: var(--ds-accent-ink);
-  --muted: #eef1f4;
-  --muted-foreground: var(--ds-ink-2);
-  --accent: var(--ds-accent-wash);
-  --accent-foreground: var(--ds-accent-ink);
-  --destructive: var(--ds-danger);
-  --border: var(--ds-line);
-  --input: var(--ds-line);
-  --ring: var(--ds-accent);
-  --chart-1: var(--ds-accent);
-  --chart-2: var(--ds-accent);
-  --chart-3: var(--ds-ink);
-  --chart-4: var(--ds-ink-2);
-  --chart-5: var(--ds-accent-ink);
+  --background:          var(--ds-paper);
+  --foreground:          var(--ds-ink);
+  --card:                var(--ds-glass-2);
+  --card-foreground:     var(--ds-ink);
+  --popover:             var(--ds-white);
+  --popover-foreground:  var(--ds-ink);
+  --primary:             var(--ds-ink);
+  --primary-foreground:  var(--ds-white);
+  --secondary:           var(--ds-accent-wash);
+  --secondary-foreground:var(--ds-ink);
+  --muted:               rgba(0,0,0,.04);
+  --muted-foreground:    var(--ds-ink-2);
+  --accent:              rgba(0,0,0,.06);
+  --accent-foreground:   var(--ds-ink);
+  --destructive:         var(--ds-ink);
+  --border:              var(--ds-line);
+  --input:               var(--ds-line);
+  --ring:                var(--ds-ink-3);
 }
 
 @theme inline {
@@ -37,30 +31,28 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --font-sans: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
+  --color-background:          var(--background);
+  --color-foreground:          var(--foreground);
+  --color-card:                var(--card);
+  --color-card-foreground:     var(--card-foreground);
+  --color-popover:             var(--popover);
+  --color-popover-foreground:  var(--popover-foreground);
+  --color-primary:             var(--primary);
+  --color-primary-foreground:  var(--primary-foreground);
+  --color-secondary:           var(--secondary);
+  --color-secondary-foreground:var(--secondary-foreground);
+  --color-muted:               var(--muted);
+  --color-muted-foreground:    var(--muted-foreground);
+  --color-accent:              var(--accent);
+  --color-accent-foreground:   var(--accent-foreground);
+  --color-destructive:         var(--destructive);
+  --color-border:              var(--border);
+  --color-input:               var(--input);
+  --color-ring:                var(--ring);
+  --font-sans:    'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
   --font-display: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
+  * { @apply border-border outline-ring/50; }
 }

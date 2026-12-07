@@ -1,30 +1,59 @@
-/* Design tokens: the only place raw colours, radii, spacing, type and motion values are defined.
-   Components and stylesheets read these with var(--ds-*). Values match the current palette, so changing
-   one here restyles the whole app (e.g. --ds-accent for a brand colour change). */
+/* Design tokens: the only place raw colours, radii, spacing, type and motion values live.
+   Monochrome glass system. Light is the default; <html data-theme="dark"> swaps the palette
+   for the whole app (set by src/theme/ThemeContext.jsx and public/theme-init.js). */
 
 :root {
-  /* colour: three families (ink, paper/white, accent) */
-  --ds-ink: #0e1a2b;
-  --ds-ink-2: #4a586b;
-  --ds-paper: #e6eaee;
-  --ds-surface: #f7f9fa;
+  color-scheme: light;
+
+  /* ink = text & solid controls, on-ink = text placed on an ink fill */
+  --ds-ink: #0a0a0a;
+  --ds-ink-2: #5c5c5c;
+  --ds-ink-3: #8a8a8a;
+  --ds-on-ink: #ffffff;
+  --ds-ink-rgb: 10 10 10;
+
+  /* surfaces, back to front */
+  --ds-paper: #eceef1;
+  --ds-surface: #f6f7f8;
   --ds-white: #ffffff;
-  --ds-line: #cfd6dd;
-  --ds-accent: #1f4fff;
-  --ds-accent-ink: #0d2fb8;
-  --ds-accent-wash: #e4ebff;
-  --ds-danger: #dc2626;
+  --ds-line: rgb(0 0 0 / 0.09);
+  --ds-line-strong: rgb(0 0 0 / 0.16);
+  --ds-wash: rgb(0 0 0 / 0.045);
+  --ds-wash-2: rgb(0 0 0 / 0.08);
+
+  /* glass */
+  --ds-glass: rgb(255 255 255 / 0.62);
+  --ds-glass-2: rgb(255 255 255 / 0.86);
+  --ds-glass-3: rgb(255 255 255 / 0.96);
+  --ds-glass-border: rgb(255 255 255 / 0.78);
+  --ds-gloss: inset 0 1px 0 rgb(255 255 255 / 0.9);
+  --ds-blur: blur(20px) saturate(160%);
+  --ds-overlay: rgb(0 0 0 / 0.36);
+
+  /* status colours: the only colour in the UI, used strictly for meaning
+     (green = active / success / credit added, orange = pending / warning / low, red = suspended / error / destructive) */
   --ds-ok: #15803d;
-  --ds-warn: #b45309;
-  --ds-bad: #b91c1c;
+  --ds-ok-soft: rgb(22 163 74 / 0.12);
+  --ds-warn: #c2410c;
+  --ds-warn-soft: rgb(234 88 12 / 0.12);
+  --ds-danger: #dc2626;
+  --ds-danger-soft: rgb(220 38 38 / 0.1);
+  --ds-on-status: #ffffff;
+  --ds-bad: var(--ds-danger);
 
-  /* shape */
+  /* legacy aliases (kept so older rules resolve to the monochrome palette) */
+  --ds-accent: var(--ds-ink);
+  --ds-accent-ink: var(--ds-ink);
+  --ds-accent-wash: var(--ds-wash);
+
+  /* shape: one radius for every component */
   --ds-radius: 6px;
-  --ds-shadow-sm: 0 1px 2px rgba(14, 26, 43, 0.06);
-  --ds-shadow-md: 0 8px 24px rgba(14, 26, 43, 0.12);
-  --ds-focus: 0 0 0 3px rgba(31, 79, 255, 0.28);
+  --ds-shadow-sm: var(--ds-gloss), 0 4px 12px -6px rgb(0 0 0 / 0.16);
+  --ds-shadow-md: var(--ds-gloss), 0 12px 30px -14px rgb(0 0 0 / 0.24);
+  --ds-shadow-lg: var(--ds-gloss), 0 24px 56px -22px rgb(0 0 0 / 0.32);
+  --ds-focus: 0 0 0 3px rgb(var(--ds-ink-rgb) / 0.2);
 
-  /* spacing scale (rem, so it follows the user's text size) */
+  /* spacing (rem, follows the user's text size) */
   --ds-space-1: 0.25rem;
   --ds-space-2: 0.5rem;
   --ds-space-3: 0.75rem;
@@ -32,7 +61,7 @@
   --ds-space-6: 1.5rem;
   --ds-space-8: 2rem;
 
-  /* type scale: rem for body text, clamp() for headings so they scale with the screen */
+  /* type */
   --ds-text-xs: 0.8125rem;
   --ds-text-sm: 0.875rem;
   --ds-text-base: 0.9375rem;
@@ -44,13 +73,82 @@
   --ds-control-h: 2.25rem;
   --ds-control-h-lg: 2.75rem;
 
-  /* layout: fluid gutters; content caps at 120rem so very wide (8K) screens stay readable */
+  /* layout */
   --ds-gutter: clamp(1rem, 0.6rem + 1.6vw, 3rem);
   --ds-content-max: 120rem;
 
   /* motion */
-  --ds-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ds-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ds-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
   --ds-dur-fast: 150ms;
-  --ds-dur: 220ms;
-  --ds-dur-slow: 360ms;
+  --ds-dur: 240ms;
+  --ds-dur-slow: 450ms;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --ds-ink: #f2f2f2;
+  --ds-ink-2: #a3a3a3;
+  --ds-ink-3: #6e6e6e;
+  --ds-on-ink: #0a0a0a;
+  --ds-ink-rgb: 242 242 242;
+
+  --ds-paper: #0a0a0b;
+  --ds-surface: #121214;
+  --ds-white: #18181b;
+  --ds-line: rgb(255 255 255 / 0.09);
+  --ds-line-strong: rgb(255 255 255 / 0.18);
+  --ds-wash: rgb(255 255 255 / 0.05);
+  --ds-wash-2: rgb(255 255 255 / 0.09);
+
+  --ds-glass: rgb(24 24 27 / 0.6);
+  --ds-glass-2: rgb(28 28 31 / 0.86);
+  --ds-glass-3: rgb(30 30 33 / 0.96);
+  --ds-glass-border: rgb(255 255 255 / 0.08);
+  --ds-gloss: inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --ds-overlay: rgb(0 0 0 / 0.6);
+
+  --ds-ok: #4ade80;
+  --ds-ok-soft: rgb(74 222 128 / 0.14);
+  --ds-warn: #fb923c;
+  --ds-warn-soft: rgb(251 146 60 / 0.14);
+  --ds-danger: #f87171;
+  --ds-danger-soft: rgb(248 113 113 / 0.14);
+  --ds-on-status: #0a0a0a;
+
+  --ds-shadow-sm: var(--ds-gloss), 0 4px 14px -6px rgb(0 0 0 / 0.6);
+  --ds-shadow-md: var(--ds-gloss), 0 14px 36px -16px rgb(0 0 0 / 0.75);
+  --ds-shadow-lg: var(--ds-gloss), 0 26px 60px -22px rgb(0 0 0 / 0.85);
+}
+
+/* Performance: backdrop blur is the costliest effect on phones. Lighter blur on small screens;
+   solid surfaces when the OS asks for less transparency. */
+@media (max-width: 900px) {
+  :root { --ds-blur: blur(12px) saturate(140%); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --ds-blur: none; --ds-glass: var(--ds-glass-3); --ds-glass-2: var(--ds-glass-3); }
+}
+
+/* Theme switch: every surface cross-fades instead of snapping (class is added for ~450ms). */
+:root.theme-anim,
+:root.theme-anim *,
+:root.theme-anim *::before,
+:root.theme-anim *::after {
+  transition:
+    background-color var(--ds-dur-slow) var(--ds-ease),
+    border-color var(--ds-dur-slow) var(--ds-ease),
+    color var(--ds-dur-slow) var(--ds-ease),
+    fill var(--ds-dur-slow) var(--ds-ease),
+    box-shadow var(--ds-dur-slow) var(--ds-ease) !important;
+}
+
+/* "Reduce motion" setting (or OS preference): near-instant animations everywhere. */
+:root[data-motion='reduce'] *,
+:root[data-motion='reduce'] *::before,
+:root[data-motion='reduce'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
 }

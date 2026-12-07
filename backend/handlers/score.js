@@ -1,9 +1,10 @@
 // Quality check for a finished look: compares the output with its input photos and the request.
 // The score is an automatic estimate from a vision model, so the UI presents it as a check, not a fact.
 import { send } from '../../api/_auth.js';
-import { requireUser } from '../guard.js';
+import { requireActiveUser } from '../guard.js';
 import { upstreamCode } from '../agents/chat.js';
 import { passes } from '../../src/agents/qualityGate.js';
+import { recordClientTokenUsage } from './credits.js';
 
 const MAX_BODY = 25 * 1024 * 1024;
 const MAX_INPUTS = 6;
@@ -67,7 +68,8 @@ async function readJson(req) {
 /** POST /api/quality/score — { inputs, output, request?, brief? } → { match, areas, problems } */
 export async function scoreLookHandler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
-  if (!requireUser(req, res, 'score')) return;
+  const session = await requireActiveUser(req, res, 'score');
+  if (!session) return;
   const openaiKey = process.env.OPENAI_API_KEY;
   if (!openaiKey) return send(res, 500, { error: { name: 'UnauthorizedAccess', message: 'OPENAI_API_KEY is not set.' } });
 
@@ -116,6 +118,7 @@ export async function scoreLookHandler(req, res) {
     if (!upstream.ok) {
       return send(res, upstream.status, { error: { name: upstreamCode(upstream.status), message: 'Quality check failed. Try again.' } });
     }
+    recordClientTokenUsage(session.id, data?.usage);
     const result = summarize(data?.choices?.[0]?.message?.content);
     if (!result) return send(res, 502, { error: { name: 'NoScore', message: 'No quality result was returned.' } });
     send(res, 200, result);

@@ -17,6 +17,9 @@ const mockReq = (method, body, headers = {}) =>
   Object.assign(Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]), { method, headers, socket: { remoteAddress: '1.2.3.4' } });
 
 beforeEach(() => {
+  delete process.env.SUPABASE_URL;
+  delete process.env.SUPABASE_ANON_KEY;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   process.env.APP_USERS = JSON.stringify(USERS);
   process.env.SESSION_SECRET = SECRET;
   resetRateLimit();
@@ -46,12 +49,17 @@ describe('credentials', () => {
 
 describe('session token', () => {
   const user = { username: 'admin', role: 'admin', name: 'Admin' };
-  it('round-trips a valid token', () => expect(verifyToken(createToken(user))).toEqual(user));
+  it('round-trips a valid encrypted token and hides plaintext claims', () => {
+    const token = createToken(user);
+    expect(token.split('.')).toHaveLength(3);
+    expect(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')).not.toContain('admin');
+    expect(verifyToken(token)).toEqual(user);
+  });
   it('rejects a tampered token', () => {
-    const [body, sig] = createToken(user).split('.');
+    const [iv, enc, tag] = createToken(user).split('.');
     const forged = Buffer.from(JSON.stringify({ ...user, role: 'root', exp: Date.now() + 1e9 })).toString('base64url');
-    expect(verifyToken(`${forged}.${sig}`)).toBeNull();
-    expect(verifyToken(`${body}.${sig.slice(0, -2)}xx`)).toBeNull();
+    expect(verifyToken(`${iv}.${forged}.${tag}`)).toBeNull();
+    expect(verifyToken(`${iv}.${enc}.${tag.slice(0, -2)}xx`)).toBeNull();
     expect(verifyToken('garbage')).toBeNull();
     expect(verifyToken(undefined)).toBeNull();
   });
@@ -136,7 +144,7 @@ describe('handlers', () => {
     expect(r.body).not.toMatch(/pw-admin|xxxx/);
 
     delete process.env.APP_USERS;
-    expect((await attempt()).json().message).toMatch(/APP_USERS is not set/);
+    expect((await attempt()).json().message).toMatch(/APP_USERS.*is not set/);
     process.env.APP_USERS = '{"not":"an array"}';
     expect((await attempt()).json().message).toMatch(/JSON array/);
     process.env.APP_USERS = JSON.stringify(USERS);

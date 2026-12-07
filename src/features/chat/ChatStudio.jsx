@@ -7,6 +7,9 @@ import {
 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover.jsx';
 import { Input } from '@/components/ui/input.jsx';
+import { IconButton } from '@/components/kit';
+import AiAvatar from '@/components/brand/AiAvatar.jsx';
+import { useAiMood } from '@/hooks/useAiMood.js';
 import { notify } from '@/lib/notify.js';
 import { formatDay } from '@/lib/format.js';
 import { BOT_NAME } from '@/lib/bot.js';
@@ -125,10 +128,10 @@ const QUICK_ACTIONS = [
   { label: 'Bulk generation', hint: 'Models × garments grid', icon: Table2, soon: true },
 ];
 
-function QuickActions({ onPick, onOpenPage }) {
+function QuickActions({ mood, onPick, onOpenPage }) {
   return (
     <section className="chat-hero" aria-labelledby="hero-title">
-      <span className="avatar hero-avatar" aria-hidden="true">✦</span>
+      <AiAvatar className="avatar hero-avatar" mood={mood} />
       <h3 id="hero-title">What are we styling today?</h3>
       <p>Describe a look, add photos, or start with a quick action.</p>
       <div className="quick-actions" role="group" aria-label="Quick start">
@@ -179,6 +182,9 @@ export default function ChatStudio({ onNavigate }) {
   const busyHere = run?.chatId === active?.id;
   const isEmpty = !busy && (active?.messages.length ?? 0) <= 1;
   const elapsed = useElapsed(run?.startedAt);
+  // The assistant's face reacts: listening while you type, thinking / creating while it works, a smile or a wince when it ends.
+  const lastUser = active?.messages.findLast?.((m) => m.role === 'user');
+  const mood = useAiMood({ typing: !busy && input.trim().length > 0, working: busyHere, creating: busyHere && !!run?.creating, failed: lastUser?.status === 'failed' });
 
   // A different chat starts with an empty composer, scrolled to the end.
   useEffect(() => {
@@ -288,7 +294,7 @@ export default function ChatStudio({ onNavigate }) {
         }}
       >
         <header className="chat-head">
-          <span className={`avatar ${busyHere ? 'is-thinking' : ''}`} aria-hidden="true">✦</span>
+          <AiAvatar className="avatar" mood={mood} />
           <div className="chat-title">
             <h2 id="chat-title">{active.title}</h2>
             <p className="chat-status" role="status">
@@ -297,16 +303,14 @@ export default function ChatStudio({ onNavigate }) {
           </div>
           <div className="chat-actions">
             <SessionMenu state={state} run={run} onSelect={selectChat} onDelete={deleteChat} />
-            <button
-              type="button"
-              className="icon-btn"
+            <IconButton
               onClick={newChat}
               disabled={active.messages.length <= 1}
-              data-tip={active.messages.length <= 1 ? 'Already a new chat' : 'New chat'}
-              aria-label="New chat"
+              tip={active.messages.length <= 1 ? 'Already a new chat' : 'New chat'}
+              label="New chat"
             >
               <SquarePen aria-hidden="true" />
-            </button>
+            </IconButton>
           </div>
         </header>
 
@@ -324,6 +328,7 @@ export default function ChatStudio({ onNavigate }) {
         >
           {isEmpty && (
             <QuickActions
+              mood={mood}
               onPick={(text) => {
                 setInput(text);
                 taRef.current?.focus();
@@ -356,7 +361,7 @@ export default function ChatStudio({ onNavigate }) {
           )}
           {busyHere && !run.creating && (
             <div className="msg bot">
-              <span className="avatar is-thinking" aria-hidden="true">✦</span>
+              <AiAvatar className="avatar" mood="thinking" />
               <div className="bubble typing" role="status">
                 <span />
                 <span />
@@ -607,15 +612,10 @@ function SessionMenu({ state, run, onSelect, onDelete }) {
       }}
     >
       <PopoverTrigger asChild>
-        {/* native button: Radix needs a ref on the trigger (shadcn's Button does not forward refs on React 18) */}
-        <button type="button" className="icon-btn" data-tip="Chat history" aria-label={`Chat history, ${count} chat${count === 1 ? '' : 's'}`}>
+        {/* IconButton forwards its ref, which Radix needs on the trigger */}
+        <IconButton tip="Chat history" label={`Chat history, ${count} chat${count === 1 ? '' : 's'}`} badge={count > 1 ? count : null}>
           <History aria-hidden="true" />
-          {count > 1 && (
-            <span className="icon-badge" aria-hidden="true">
-              {count > 99 ? '99+' : count}
-            </span>
-          )}
-        </button>
+        </IconButton>
       </PopoverTrigger>
 
       <PopoverContent align="end" sideOffset={8} className="session-menu w-[min(380px,calc(100vw-2rem))] p-0">
@@ -688,7 +688,7 @@ function Message({ m, busy, onOpen, onTool, onRegenerate, onAttach, onResend, on
 
   return (
     <div className="msg bot">
-      <span className="avatar" aria-hidden="true">✦</span>
+      <AiAvatar className="avatar" still />
       <div className="bubble">
         <span className="sr-only">Assistant: </span>
         <span className="bot-name">{BOT_NAME}</span>

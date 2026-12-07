@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import { AUTH_LOGIN, AUTH_SESSION, AUTH_LOGOUT } from '@/api/endpoints.js';
+import { AUTH_LOGIN, AUTH_SIGNUP, AUTH_SESSION, AUTH_LOGOUT } from '@/api/endpoints.js';
 
 // Sign-in is checked on the server (api/login.js). The browser only holds an HttpOnly cookie it
 // cannot read, so there are no passwords in the JavaScript and nothing to forge in sessionStorage.
@@ -73,6 +73,37 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const clearError = useCallback(() => setError(''), []);
+
+  const signup = useCallback(async ({ email, username, name, password }) => {
+    setLoading(true);
+    setError('');
+    try {
+      const { res, data } = await postJson(AUTH_SIGNUP, {
+        email: email.trim(),
+        username: username.trim(),
+        name: name.trim(),
+        password,
+      });
+      if (res.ok) {
+        if (data?.user && !data?.pending) {
+          window.history.replaceState(null, '', '/ai-studio');
+          setUser(data.user);
+        }
+        return { ok: true, pending: Boolean(data?.pending), message: data?.message || 'Account created!' };
+      }
+      const msg = data?.message || 'Sign-up failed. Please check your details and try again.';
+      setError(msg);
+      return { ok: false, message: msg };
+    } catch {
+      const msg = 'Could not reach the server. Check your connection and try again.';
+      setError(msg);
+      return { ok: false, message: msg };
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   const logout = useCallback(async () => {
     setUser(null);
     setError('');
@@ -83,7 +114,7 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  return <AuthContext.Provider value={{ user, ready, login, logout, error, loading }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, ready, login, signup, logout, error, clearError, loading }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
