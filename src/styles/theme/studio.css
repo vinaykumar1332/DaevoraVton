@@ -3404,12 +3404,6 @@ h4 {
 .msg.user .bubble {
   box-shadow: none;
 }
-.user-avatar {
-  background: var(--marker-wash);
-  color: var(--marker-ink);
-  font-size: 0.85rem;
-  font-weight: 700;
-}
 .msg-col {
   display: flex;
   flex-direction: column;

@@ -9,7 +9,7 @@ describe('friendlyError', () => {
   });
 
   it('treats a 401 as setup needed', () => {
-    expect(friendlyError({ status: 401 }).title).toBe('Setup needed');
+    expect(friendlyError({ status: 401 }).title).toBe('Image service not set up');
   });
 
   it('falls back for unknown errors', () => {

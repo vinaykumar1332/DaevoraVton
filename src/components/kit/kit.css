@@ -221,6 +221,22 @@
 .ui-tf-hint { margin: 0; font-size: 0.75rem; color: var(--ds-warn); }
 @media (pointer: coarse) { .ui-tf-input { font-size: 16px; } }
 
+/* ---------- avatar (the signed-in user's initial) ---------- */
+.ui-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--ds-radius);
+  background: var(--ds-ink);
+  color: var(--ds-on-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+}
+
 /* ---------- pill / badge ---------- */
 .ui-pill {
   display: inline-flex;
@@ -268,12 +284,14 @@
   max-width: 100%;
 }
 .ui-seg--block { display: grid; width: 100%; }
+.ui-seg--block .ui-seg-opt { min-width: 0; padding: 0 0.5rem; }
 .ui-seg-thumb {
   position: absolute;
   inset: 3px auto 3px 3px;
   width: calc((100% - 6px) / var(--n));
   border-radius: calc(var(--ds-radius) - 2px);
-  background: var(--ds-glass-3);
+  border: 1px solid var(--ds-line-strong);
+  background: var(--ds-white);
   box-shadow: var(--ds-shadow-sm);
   transform: translateX(calc(var(--i) * 100%));
   transition: transform var(--ds-dur-slow) var(--ds-spring);
@@ -299,7 +317,14 @@
 }
 .ui-seg-opt > svg { width: 0.95rem; height: 0.95rem; }
 .ui-seg-opt[aria-selected='true'],
-.ui-seg-opt[aria-checked='true'] { color: var(--ds-ink); }
+.ui-seg-opt[aria-checked='true'] { color: var(--ds-ink); font-weight: 700; }
+/* dark: the selected option is a lighter raised chip with a white-tinted edge, so it reads at a glance */
+:root[data-theme='dark'] .ui-seg { background: rgb(0 0 0 / 0.35); }
+:root[data-theme='dark'] .ui-seg-thumb {
+  border-color: rgb(255 255 255 / 0.38);
+  background: rgb(255 255 255 / 0.13);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 2px 8px rgb(0 0 0 / 0.45);
+}
 .ui-seg-opt:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: -2px; }
 .ui-seg-count {
   min-width: 1.3rem;

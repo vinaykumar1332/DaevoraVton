@@ -2,7 +2,7 @@
 // and go to the browser console instead.
 
 const ERRORS = {
-  UnauthorizedAccess: ['Setup needed', 'The service is not connected yet. Ask the admin to check the settings.'],
+  UnauthorizedAccess: ['Image service not set up', 'Image generation is not connected yet. An admin needs to add the API key in the server settings.'],
   RateLimitExceeded: ['The image service is busy', 'Trying again in a few seconds. You can also wait a moment and press the button again.'],
   ConcurrencyLimitExceeded: ['Busy right now', 'Several images are already being made. Wait for one to finish.'],
   RateLimit: ['The image service is busy', 'Trying again in a few seconds. You can also wait a moment and press the button again.'],
@@ -27,7 +27,7 @@ export function friendlyError(e) {
   let title;
   let detail;
   if (ERRORS[code]) [title, detail] = ERRORS[code];
-  else if (e?.status === 401) [title, detail] = ['Setup needed', 'The AI service is not connected yet. Ask the admin to check the settings.'];
+  else if (e?.status === 401) [title, detail] = ['Image service not set up', 'Image generation is not connected yet. An admin needs to add the API key in the server settings.'];
   else if (e?.status === 413) [title, detail] = ['That photo is too large', 'Please use one under 12 MB, or remove a photo and try again.'];
   else if (code.startsWith('Upstream')) [title, detail] = ['The image service is not responding', 'Try again in a moment.'];
   else [title, detail] = ['Something went wrong', 'Please try again. If it keeps happening, check your photos and settings.'];

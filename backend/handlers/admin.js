@@ -82,24 +82,31 @@ async function remainingPool(db) {
 async function handleGet(req, res, db) {
   const action = new URL(req.url, 'http://localhost').searchParams.get('action');
 
-  // Lightweight badge count for the sidebar: a HEAD count, no rows transferred.
+  // Lightweight badge count for the sidebar: HEAD counts, no rows transferred.
   if (action === 'summary') {
-    const { count, error } = await db
-      .from('profiles')
-      .select('id', { count: 'exact', head: true })
-      .eq('status', 'pending')
-      .neq('role', 'admin');
-    if (error) return fail(res, 500, 'DatabaseError', 'Could not load admin summary.', error);
-    return reply(res, 200, { pendingClients: count ?? 0 });
+    const [{ count: pendingClients, error: cErr }, { count: pendingRequests, error: rErr }] = await Promise.all([
+      db.from('profiles').select('id', { count: 'exact', head: true }).eq('status', 'pending').neq('role', 'admin'),
+      db.from('credit_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    ]);
+    if (cErr) return fail(res, 500, 'DatabaseError', 'Could not load admin summary.', cErr);
+    return reply(res, 200, {
+      pendingClients: pendingClients ?? 0,
+      pendingRequests: rErr ? 0 : (pendingRequests ?? 0),
+    });
   }
 
-  const [{ data: profiles, error: profErr }, { data: transactions, error: txErr }, upstreamPool] = await Promise.all([
+  const [{ data: profiles, error: profErr }, { data: transactions, error: txErr }, { data: requests, error: reqErr }, upstreamPool] = await Promise.all([
     db.from('profiles').select(PROFILE_COLUMNS).order('created_at', { ascending: false }),
     db
       .from('credit_transactions')
       .select('id, user_id, amount, balance_after, type, description, job_id, created_at')
       .order('created_at', { ascending: false })
       .limit(100),
+    db
+      .from('credit_requests')
+      .select('id, user_id, requested_amount, note, status, created_at, reviewed_at')
+      .order('created_at', { ascending: false })
+      .limit(50),
     fetchUpstreamFashnCredits(),
   ]);
 
@@ -111,6 +118,13 @@ async function handleGet(req, res, db) {
     username: byId[t.user_id]?.username ?? 'unknown',
     clientName: byId[t.user_id]?.name ?? '',
   }));
+  const enrichedRequests = (reqErr ? [] : requests || []).map((r) => ({
+    ...r,
+    username: byId[r.user_id]?.username ?? 'unknown',
+    clientName: byId[r.user_id]?.name ?? '',
+    email: byId[r.user_id]?.email ?? '',
+    clientStatus: byId[r.user_id]?.status ?? 'pending',
+  }));
 
   const clients = (profiles || []).filter((p) => p.role !== 'admin');
   const allocatedCredits = clients.reduce((sum, c) => sum + (c.credits || 0), 0);
@@ -119,6 +133,7 @@ async function handleGet(req, res, db) {
     activeClients: clients.filter((c) => c.status === 'active').length,
     pendingClients: clients.filter((c) => c.status === 'pending').length,
     suspendedClients: clients.filter((c) => c.status === 'suspended').length,
+    pendingRequests: enrichedRequests.filter((r) => r.status === 'pending').length,
     allocatedCredits,
     remainingPool: upstreamPool?.total != null ? Math.max(0, upstreamPool.total - allocatedCredits) : null,
     totalCreditsUsed: clients.reduce((sum, c) => sum + (c.credits_used || 0), 0),
@@ -127,7 +142,14 @@ async function handleGet(req, res, db) {
   };
 
   // Only client rows are returned: admin accounts are not managed from this panel.
-  return reply(res, 200, { clients, transactions: enrichedTx, upstreamPool, stats, generatedAt: new Date().toISOString() });
+  return reply(res, 200, {
+    clients,
+    transactions: enrichedTx,
+    creditRequests: enrichedRequests,
+    upstreamPool,
+    stats,
+    generatedAt: new Date().toISOString(),
+  });
 }
 
 async function setStatus(res, db, admin, input) {
@@ -167,13 +189,6 @@ async function allocate(res, db, admin, input) {
   if (amount > 0 && target.status !== 'active') {
     return fail(res, 400, 'ClientNotActive', 'Approve the client account before allocating credits.');
   }
-  if (amount > 0) {
-    // Best-effort guard: concurrent allocations can still race past it (the upstream pool lives outside the DB).
-    const remaining = await remainingPool(db);
-    if (remaining != null && amount > remaining) {
-      return fail(res, 400, 'PoolExceeded', `Only ${remaining} credits remain unallocated in the API recharge pool.`);
-    }
-  }
 
   const { data, error } = await db.rpc('allocate_client_credits', {
     p_user_id: userId,
@@ -204,12 +219,6 @@ async function createClient(res, db, admin, input) {
   }
   if (!Number.isInteger(initialCredits) || initialCredits < 0 || initialCredits > MAX_CREDIT_CHANGE) {
     return fail(res, 400, 'ValidationError', 'Initial credits must be a whole number of 0 or more.');
-  }
-  if (initialCredits > 0) {
-    const remaining = await remainingPool(db);
-    if (remaining != null && initialCredits > remaining) {
-      return fail(res, 400, 'PoolExceeded', `Only ${remaining} credits remain unallocated in the API recharge pool.`);
-    }
   }
 
   const { data: created, error: createErr } = await db.auth.admin.createUser({
@@ -259,6 +268,55 @@ async function createClient(res, db, admin, input) {
   return reply(res, 201, { ok: true, client: profile, warning: creditWarning });
 }
 
+async function resolveRequest(res, db, admin, input) {
+  const requestId = String(input.requestId ?? '');
+  const decision = input.decision;
+  if (!UUID_RE.test(requestId) || !['approved', 'rejected'].includes(decision)) {
+    return fail(res, 400, 'BadRequest', 'A valid requestId and decision (approved/rejected) are required.');
+  }
+
+  const { data: reqRow, error: reqErr } = await db
+    .from('credit_requests')
+    .select('id, user_id, requested_amount, status')
+    .eq('id', requestId)
+    .maybeSingle();
+
+  if (reqErr) return fail(res, 500, 'DatabaseError', 'Could not load credit request.', reqErr);
+  if (!reqRow) return fail(res, 404, 'NotFound', 'Credit request not found.');
+  if (reqRow.status !== 'pending') return fail(res, 400, 'AlreadyResolved', 'This request has already been processed.');
+
+  if (decision === 'approved') {
+    const customAmount = input.amount != null ? Number(input.amount) : reqRow.requested_amount;
+    if (!Number.isInteger(customAmount) || customAmount <= 0 || customAmount > MAX_CREDIT_CHANGE) {
+      return fail(res, 400, 'BadRequest', `Amount must be between 1 and ${MAX_CREDIT_CHANGE.toLocaleString('en')}.`);
+    }
+    const target = await loadClient(db, reqRow.user_id);
+    if (!target) return fail(res, 404, 'NotFound', 'Client account not found.');
+    if (target.status !== 'active') {
+      await db.from('profiles').update({ status: 'active' }).eq('id', reqRow.user_id).neq('role', 'admin');
+    }
+    const { data: allocData, error: allocErr } = await db.rpc('allocate_client_credits', {
+      p_user_id: reqRow.user_id,
+      p_amount: customAmount,
+      p_admin_id: admin.id,
+      p_description: `Approved credit request (+${customAmount})`,
+      p_type: 'allocation',
+    });
+    const allocRow = Array.isArray(allocData) ? allocData[0] : allocData;
+    if (allocErr || !allocRow?.ok) {
+      return fail(res, 500, 'AllocationFailed', allocRow?.message || 'Could not allocate requested credits.', allocErr);
+    }
+  }
+
+  const { error: updErr } = await db
+    .from('credit_requests')
+    .update({ status: decision, reviewed_by: admin.id, reviewed_at: new Date().toISOString() })
+    .eq('id', requestId);
+
+  if (updErr) return fail(res, 500, 'DatabaseError', 'Could not update credit request.', updErr);
+  return reply(res, 200, { ok: true, status: decision });
+}
+
 export async function adminHandler(req, res) {
   try {
     if (req.method !== 'GET' && req.method !== 'POST') {
@@ -291,6 +349,8 @@ export async function adminHandler(req, res) {
         return await allocate(res, db, admin, input);
       case 'create-client':
         return await createClient(res, db, admin, input);
+      case 'resolve-request':
+        return await resolveRequest(res, db, admin, input);
       default:
         return fail(res, 400, 'BadRequest', 'Unknown admin action.');
     }

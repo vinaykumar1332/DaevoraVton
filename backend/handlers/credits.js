@@ -1,5 +1,5 @@
 // Per-client credit balance & atomic deduction/refund helpers.
-import { send, validateSessionFromReq } from '../../api/_auth.js';
+import { readBody, send, validateSessionFromReq } from '../../api/_auth.js';
 import { getSupabaseAdmin, supabaseConfigured } from '../../api/_supabase.js';
 
 const AGENT_COST = {
@@ -65,6 +65,8 @@ export async function deductClientCredits(userId, cost, description, jobId = nul
 export async function refundClientCredits(userId, cost, description = 'Refund for failed AI generation', jobId = null) {
   if (!supabaseConfigured() || !userId || !cost) return;
   const admin = getSupabaseAdmin();
+  const { data: prof } = await admin.from('profiles').select('role').eq('id', userId).maybeSingle();
+  if (prof?.role === 'admin') return;
   await admin.rpc('allocate_client_credits', {
     p_user_id: userId,
     p_amount: cost,
@@ -93,27 +95,84 @@ export function recordClientTokenUsage(userId, usage) {
     .catch(() => {});
 }
 
-/** GET /api/credits — returns the signed-in user's credit balance (and upstream pool for admins). */
+/** GET /api/credits (balance + pending request) & POST /api/credits (client credit top-up request). */
 export async function creditsHandler(req, res) {
-  if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' }, { Allow: 'GET' });
-
   const session = await validateSessionFromReq(req);
   if (!session) {
     return send(res, 401, { error: { name: 'SessionExpired', message: 'Please sign in again.' } }, { 'X-Session-Expired': '1' });
   }
 
+  if (req.method === 'POST') {
+    if (!supabaseConfigured() || !session.id) {
+      return send(res, 503, { error: 'NotConfigured', message: 'Credit requests require Supabase.' });
+    }
+    let input;
+    try {
+      input = JSON.parse((await readBody(req)).toString() || '{}');
+    } catch (e) {
+      return send(res, e.status === 413 ? 413 : 400, { error: 'BadRequest', message: 'Invalid JSON body.' });
+    }
+    const amount = Number.parseInt(input.amount, 10);
+    const note = String(input.note ?? '').trim().slice(0, 300);
+    if (!Number.isInteger(amount) || amount < 1 || amount > 10000) {
+      return send(res, 400, { error: 'ValidationError', message: 'Request between 1 and 10,000 credits.' });
+    }
+    const db = getSupabaseAdmin();
+    const { data: existing } = await db
+      .from('credit_requests')
+      .select('id')
+      .eq('user_id', session.id)
+      .eq('status', 'pending')
+      .limit(1)
+      .maybeSingle();
+
+    if (existing) {
+      return send(res, 409, { error: 'AlreadyPending', message: 'You already have a pending credit request awaiting admin review.' });
+    }
+
+    const { data: created, error } = await db
+      .from('credit_requests')
+      .insert({ user_id: session.id, requested_amount: amount, note, status: 'pending' })
+      .select('id, requested_amount, note, status, created_at')
+      .single();
+
+    if (error) return send(res, 500, { error: 'DatabaseError', message: error.message });
+    return send(res, 201, { ok: true, request: created });
+  }
+
+  if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' }, { Allow: 'GET, POST' });
+
   if (supabaseConfigured() && session.id) {
-    const payload = {
+    if (session.role === 'admin') {
+      const upstream = await fetchUpstreamFashnCredits();
+      return send(res, 200, {
+        total: upstream?.total ?? null,
+        unlimited: true,
+        role: 'admin',
+        status: session.status,
+        source: 'admin_unlimited',
+        upstreamPool: upstream,
+      });
+    }
+
+    const db = getSupabaseAdmin();
+    const { data: pendingRequest } = await db
+      .from('credit_requests')
+      .select('id, requested_amount, note, status, created_at')
+      .eq('user_id', session.id)
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    return send(res, 200, {
       total: session.credits ?? 0,
+      unlimited: false,
       role: session.role,
       status: session.status,
       source: 'client_wallet',
-    };
-    if (session.role === 'admin') {
-      const upstream = await fetchUpstreamFashnCredits();
-      if (upstream) payload.upstreamPool = upstream;
-    }
-    return send(res, 200, payload);
+      pendingRequest: pendingRequest ?? null,
+    });
   }
 
   // Fallback when Supabase is not configured: return upstream FASHN balance directly

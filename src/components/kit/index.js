@@ -1,4 +1,5 @@
 // UI kit: reusable, theme-aware components. Styles: ./kit.css (imported once in main.jsx).
+export { Avatar, initialOf } from './Avatar.jsx';
 export { Button } from './Button.jsx';
 export { IconButton } from './IconButton.jsx';
 export { Collapse } from './Collapse.jsx';

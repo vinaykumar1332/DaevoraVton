@@ -19,4 +19,5 @@ export const adminApi = {
   setStatus: (userId, status) => post({ action: 'set-status', userId, status }),
   allocate: (userId, amount, description = '') => post({ action: 'allocate', userId, amount, description }),
   createClient: (client) => post({ action: 'create-client', ...client }),
+  resolveRequest: (requestId, decision, amount) => post({ action: 'resolve-request', requestId, decision, amount }),
 };

@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Coins, Cpu, Loader2, RefreshCw, RotateCcw, Search, ShieldCheck, TriangleAlert, UserPlus, UserX, Users, Wallet, X } from 'lucide-react';
-import { Alert, Button, Empty, Meter, Modal, RelativeTime, Segmented } from '@/components/kit';
+import { Activity, Check, Coins, Cpu, Inbox, Loader2, RefreshCw, RotateCcw, Search, ShieldCheck, TriangleAlert, UserPlus, UserX, Users, Wallet, X } from 'lucide-react';
+import { Alert, Button, Empty, Modal, RelativeTime, Segmented } from '@/components/kit';
 import { formatCompact, formatNumber } from '@/lib/format.js';
 import { notify } from '@/lib/notify.js';
 import { adminApi } from './api.js';
@@ -38,7 +38,7 @@ export default function AdminDashboard({ onCreditsChanged, onPendingChange }) {
     try {
       const res = await adminApi.overview();
       setData(res);
-      parent.current.onPendingChange?.(res?.stats?.pendingClients ?? 0);
+      parent.current.onPendingChange?.((res?.stats?.pendingClients ?? 0) + (res?.stats?.pendingRequests ?? 0));
     } catch (e) {
       setError(e.message || 'Could not load admin data.');
     } finally {
@@ -187,12 +187,14 @@ export default function AdminDashboard({ onCreditsChanged, onPendingChange }) {
             <StatTile
               index={0}
               icon={<Wallet />}
-              label="Recharge pool"
-              value={poolKnown ? stats.remainingPool ?? pool.total : 'Not linked'}
-              foot={poolKnown ? `${formatNumber(stats.allocatedCredits)} of ${formatNumber(pool.total)} allocated` : 'Set FASHN_API_KEY to track the live pool'}
-            >
-              {poolKnown && <Meter value={((stats.allocatedCredits || 0) / pool.total) * 100} label="Pool allocated" />}
-            </StatTile>
+              label="FASHN API credits"
+              value={poolKnown ? pool.total : 'Not linked'}
+              foot={
+                poolKnown
+                  ? `Sub: ${formatNumber(pool.subscription ?? 0)} · On-demand: ${formatNumber(pool.onDemand ?? 0)} (Admin unlimited)`
+                  : 'Set FASHN_API_KEY to view live API balance'
+              }
+            />
             <StatTile
               index={1}
               icon={<Coins />}
@@ -243,6 +245,7 @@ export default function AdminDashboard({ onCreditsChanged, onPendingChange }) {
             onChange={setTab}
             options={[
               { value: 'clients', label: 'Clients', icon: <Users />, count: counts.all },
+              { value: 'requests', label: 'Requests', icon: <Inbox />, count: stats.pendingRequests ?? 0 },
               { value: 'activity', label: 'Activity', icon: <Activity />, count: transactions.length },
             ]}
           />
@@ -312,6 +315,75 @@ export default function AdminDashboard({ onCreditsChanged, onPendingChange }) {
                     onReclaim={askReclaim}
                   />
                 ))}
+              </div>
+            )}
+          </div>
+        ) : tab === 'requests' ? (
+          <div className="adm-view ui-fade" key="requests">
+            {!(data?.creditRequests || []).length ? (
+              <Empty icon={<Inbox />} title="No credit requests">
+                When clients run low on credits and request a top-up, their requests appear here.
+              </Empty>
+            ) : (
+              <div className="adm-grid">
+                {(data?.creditRequests || []).map((reqItem) => {
+                  const isPending = reqItem.status === 'pending';
+                  const isBusy = busyId === reqItem.id;
+                  return (
+                    <div key={reqItem.id} className="adm-card ui-glass">
+                      <div className="adm-card-head">
+                        <div>
+                          <strong>{reqItem.clientName || reqItem.username}</strong>
+                          <small className="block text-muted-foreground">
+                            @{reqItem.username} · {reqItem.email}
+                          </small>
+                        </div>
+                        <span className="adm-pill" data-status={reqItem.status === 'approved' ? 'active' : reqItem.status === 'rejected' ? 'suspended' : 'pending'}>
+                          {reqItem.status}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex items-baseline justify-between text-sm">
+                        <span>
+                          Requested: <b>+{formatNumber(reqItem.requested_amount)} credits</b>
+                        </span>
+                        <RelativeTime date={reqItem.created_at} />
+                      </div>
+                      {reqItem.note && <p className="mt-1.5 text-xs text-muted-foreground">“{reqItem.note}”</p>}
+                      {isPending && (
+                        <div className="mt-3 flex items-center gap-2">
+                          <Button
+                            variant="solid"
+                            size="sm"
+                            disabled={isBusy}
+                            onClick={() =>
+                              mutate(
+                                reqItem.id,
+                                () => adminApi.resolveRequest(reqItem.id, 'approved'),
+                                { summary: 'Approved', detail: `Allocated +${reqItem.requested_amount} credits to @${reqItem.username}.` }
+                              )
+                            }
+                          >
+                            {isBusy ? <Loader2 className="ui-spin" /> : <Check />} Approve &amp; Add
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={isBusy}
+                            onClick={() =>
+                              mutate(
+                                reqItem.id,
+                                () => adminApi.resolveRequest(reqItem.id, 'rejected'),
+                                { summary: 'Rejected', detail: `Declined request from @${reqItem.username}.` }
+                              )
+                            }
+                          >
+                            <X /> Reject
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
