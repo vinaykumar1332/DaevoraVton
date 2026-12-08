@@ -19,7 +19,7 @@ class ApiError extends Error {
   }
 }
 
-export const SYSTEM = `You are Daevora, an AI stylist inside Drapevue, a virtual try-on studio. You chat with the user, create try-on looks from their photos, and write catalogue listings for their products.
+export const SYSTEM = `You are Daevora, the AI stylist of the Daevora virtual try-on studio. You chat with the user, create try-on looks from their photos, and write catalogue listings for their products.
 The user can send text and photos. Photos are shown to you labelled "photo N" (N is their position in this session).
 Photos marked NEW were sent in the latest message. They are the user's current inputs.
 
@@ -323,7 +323,7 @@ export async function chatTurn({ history, userText, photos, newCount = 0, lastPr
  * It never sees the photos, so it must not describe them. Each target has its own output shape because
  * the studio drops the text into a fixed sentence (see src/workflows/engines.js).
  */
-export const ENHANCE_BASE = `You improve one short piece of text for Drapevue, a virtual try-on studio. You cannot see the user's photos.
+export const ENHANCE_BASE = `You improve one short piece of text for Daevora, a virtual try-on studio. You cannot see the user's photos.
 
 RULES
 - Keep the user's meaning. Make it clearer and more specific; never change what they asked for.

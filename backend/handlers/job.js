@@ -4,6 +4,7 @@ import { send } from '../../api/_auth.js';
 import { jobStore, logRequest } from '../metrics.js';
 import { requireActiveUser } from '../guard.js';
 import { computeAgentCost, deductClientCredits, refundClientCredits } from './credits.js';
+import { agentJobInput } from '../validate.js';
 
 const MAX_BODY = 20 * 1024 * 1024; // up to 6 base64 photos
 
@@ -21,7 +22,7 @@ async function rawBody(req) {
 /** POST /api/job/agent — start a FASHN agent job, return {jobId}. */
 export async function agentJobHandler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
-  const session = await requireActiveUser(req, res, 'job');
+  const session = await requireActiveUser(req, res, 'job', { needCredits: true });
   if (!session) return;
   const fashnKey = process.env.FASHN_API_KEY;
   if (!fashnKey) return send(res, 500, { error: { name: 'UnauthorizedAccess', message: 'FASHN_API_KEY is not set.' } });
@@ -33,13 +34,10 @@ export async function agentJobHandler(req, res) {
     return send(res, e.status === 413 ? 413 : 400, { error: { name: 'BadRequest', message: 'Invalid request body.' } });
   }
 
-  const { prompt, images, resolution = '1k', generation_mode = 'balanced', aspect_ratio } = input;
-  if (!prompt || !Array.isArray(images) || !images.length) {
-    return send(res, 400, { error: { name: 'BadRequest', message: 'prompt and images are required.' } });
-  }
-
-  const body = { prompt, images: images.slice(0, 6), resolution, generation_mode };
-  if (aspect_ratio) body.aspect_ratio = aspect_ratio;
+  const checked = agentJobInput(input);
+  if (checked.error) return send(res, 400, { error: { name: 'BadRequest', message: checked.error } });
+  const body = checked.value;
+  const { resolution, generation_mode } = body;
 
   const cost = computeAgentCost(generation_mode, resolution);
   const charge = await deductClientCredits(session.id, cost, `AI Studio (${generation_mode}, ${resolution})`);

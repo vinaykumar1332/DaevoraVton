@@ -3,28 +3,67 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Drapevue</title>
-    <meta name="theme-color" content="#0a0a0a" />
+    <title>Daevora · AI virtual try-on studio</title>
     <script src="/theme-init.js"></script>
-    <meta name="description" content="Drapevue: an AI virtual try-on studio. Upload a model photo and a garment, and see it on before it's made." />
-    <meta name="robots" content="noindex, nofollow" />
-    <meta name="author" content="Drapevue" />
+
+    <!-- Search -->
+    <meta name="description" content="Daevora is an AI virtual try-on studio for fashion brands. Dress models in your garments, make clean catalogue photos, change backgrounds and write SEO-ready product listings from one photo." />
+    <meta name="keywords" content="AI virtual try-on, virtual fitting room, AI fashion model, catalogue photos, product photography AI, AI product descriptions, ecommerce SEO, background change, model swap, Daevora" />
+    <meta name="application-name" content="Daevora" />
+    <meta name="author" content="Daevora" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+
+    <!-- Social previews (Open Graph: WhatsApp, LinkedIn, Facebook, Slack) -->
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Drapevue" />
-    <meta property="og:title" content="Drapevue · AI virtual try-on" />
-    <meta property="og:description" content="See it on before it's made." />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:site_name" content="Daevora" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="Daevora · AI virtual try-on studio" />
+    <meta property="og:description" content="See it on before it's made. AI try-on, catalogue photos and product listings for fashion brands." />
+    <meta property="og:image" content="/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Daevora logo and tagline next to a model in a navy shirt" />
+
+    <!-- X / Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Daevora · AI virtual try-on studio" />
+    <meta name="twitter:description" content="See it on before it's made. AI try-on, catalogue photos and product listings for fashion brands." />
+    <meta name="twitter:image" content="/og-image.jpg" />
+    <meta name="twitter:image:alt" content="Daevora logo and tagline next to a model in a navy shirt" />
+
+    <!-- App / device -->
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="format-detection" content="telephone=no" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="Drapevue" />
+    <meta name="apple-mobile-web-app-title" content="Daevora" />
+    <link rel="manifest" href="/site.webmanifest" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,800&display=swap" rel="stylesheet" />
+
+    <!-- Structured data for search engines -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Daevora",
+        "applicationCategory": "DesignApplication",
+        "operatingSystem": "Web",
+        "description": "AI virtual try-on studio for fashion brands: dress models in garments, make catalogue photos, change backgrounds and write SEO-ready product listings."
+      }
+    </script>
   </head>
   <body>
+    <noscript>Daevora needs JavaScript to run. Please enable it in your browser.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

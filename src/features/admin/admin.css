@@ -291,3 +291,57 @@
 .adm-chip[data-tone]:hover:not(:disabled) { background: var(--tone); color: var(--ds-on-status); border-color: var(--tone); }
 .adm-credit-form[data-op='add'] .ui-seg-opt[aria-checked='true'] { color: var(--ds-ok); }
 .adm-credit-form[data-op='sub'] .ui-seg-opt[aria-checked='true'] { color: var(--ds-danger); }
+
+/* ---------- client with 0 credits: locked, red, with a one-tap top-up ---------- */
+.adm-card[data-empty] { border-color: color-mix(in srgb, var(--ds-danger) 35%, var(--ds-line)); }
+.adm-balance[data-empty] { border-color: color-mix(in srgb, var(--ds-danger) 40%, transparent); background: var(--ds-danger-soft); }
+.adm-balance[data-empty] strong,
+.adm-balance[data-empty] .adm-used { color: var(--ds-danger); }
+.adm-used { display: inline-flex; align-items: center; gap: 0.25rem; }
+.adm-used svg { width: 0.75rem; height: 0.75rem; }
+.adm-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.adm-quick > span { flex: 1 1 100%; font-size: 0.72rem; color: var(--ds-ink-2); }
+.adm-quick .adm-chip { display: inline-flex; align-items: center; gap: 0.15rem; }
+.adm-quick .adm-chip svg { width: 0.75rem; height: 0.75rem; }
+
+/* open request on a client card */
+.adm-card-req {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--ds-warn) 40%, transparent);
+  background: var(--ds-warn-soft);
+  color: var(--ds-ink);
+  font: inherit;
+  font-size: 0.77rem;
+  text-align: left;
+  cursor: pointer;
+}
+.adm-card-req > svg { width: 0.9rem; height: 0.9rem; flex: none; color: var(--ds-warn); }
+.adm-card-req > span:first-of-type { flex: 1; }
+.adm-card-req-go { font-weight: 700; color: var(--ds-warn); }
+.adm-card-req:hover .adm-card-req-go { text-decoration: underline; }
+
+/* ---------- request cards ---------- */
+.adm-req[data-status='pending'] { border-color: color-mix(in srgb, var(--ds-warn) 35%, var(--ds-line)); }
+.adm-req[data-status='rejected'] { opacity: 0.75; }
+.adm-req-amounts { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.adm-req-amounts > div { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.65rem 0.75rem; border: 1px solid var(--ds-line); background: var(--ds-wash); }
+.adm-req-amounts strong { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.adm-req-amounts small { font-size: 0.72rem; color: var(--ds-ink-2); }
+.adm-req-ask { border-color: color-mix(in srgb, var(--ds-ok) 35%, transparent) !important; background: var(--ds-ok-soft) !important; }
+.adm-req-ask strong { color: var(--ds-ok); }
+.adm-req[data-status='rejected'] .adm-req-ask { border-color: var(--ds-line) !important; background: var(--ds-wash) !important; }
+.adm-req[data-status='rejected'] .adm-req-ask strong { color: var(--ds-ink-3); text-decoration: line-through; }
+.adm-req-now[data-empty] strong { color: var(--ds-danger); }
+.adm-req-note { display: flex; gap: 0.5rem; margin: 0; padding: 0.55rem 0.7rem; border-left: 2px solid var(--ds-line-strong); border-radius: 0 !important; background: var(--ds-wash); }
+.adm-req-note svg { width: 0.9rem; height: 0.9rem; flex: none; margin-top: 0.15rem; color: var(--ds-ink-3); }
+.adm-req-note p { margin: 0; font-size: 0.8rem; line-height: 1.45; white-space: pre-line; }
+.adm-req-note--none { font-size: 0.75rem; color: var(--ds-ink-3); }
+.adm-req-time { margin: 0; font-size: 0.72rem; color: var(--ds-ink-2); }
+.adm-req-warn { color: var(--ds-danger); font-weight: 600; }
+.adm-req-edit { display: grid; gap: 0.25rem; font-size: 0.72rem; color: var(--ds-ink-2); }
+.adm-req-edit .ui-input[aria-invalid] { border-color: var(--ds-danger); }
+.adm-stat-foot [data-tone='danger'] { color: var(--ds-danger); font-weight: 600; }

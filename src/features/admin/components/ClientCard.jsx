@@ -1,18 +1,19 @@
 import { memo, useEffect, useState } from 'react';
-import { CheckCircle2, ChevronDown, Clock, Coins, Loader2, Mail, RotateCcw, UserX } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Clock, Coins, Inbox, Loader2, Lock, Mail, Plus, RotateCcw, UserX } from 'lucide-react';
 import { Button, Collapse, Meter, Pill, RelativeTime } from '@/components/kit';
 import { formatCompact, formatNumber } from '@/lib/format.js';
 import { LOW_BALANCE, STATUS_LABEL, STATUS_TONE, initials } from '../constants.js';
 import CreditControls from './CreditControls.jsx';
 
 /** One client: identity, status, balance, usage and actions. Memoised: only re-renders when its own props change. */
-function ClientCard({ client: c, index, busy, onApprove, onSuspend, onReclaim, onAllocate }) {
+function ClientCard({ client: c, index, busy, onApprove, onSuspend, onReclaim, onAllocate, pendingRequest, onReviewRequest }) {
   const [open, setOpen] = useState(false);
   const credits = c.credits ?? 0;
   const used = c.credits_used ?? 0;
   const usedPct = used + credits > 0 ? (used / (used + credits)) * 100 : 0;
   const isActive = c.status === 'active';
-  const low = isActive && credits < LOW_BALANCE;
+  const empty = isActive && credits <= 0;
+  const low = isActive && !empty && credits < LOW_BALANCE;
   const panelId = `adm-credit-${c.id}`;
 
   useEffect(() => {
@@ -25,6 +26,7 @@ function ClientCard({ client: c, index, busy, onApprove, onSuspend, onReclaim, o
       data-status={c.status}
       data-tone={STATUS_TONE[c.status]}
       data-open={open}
+      data-empty={empty || undefined}
       aria-busy={busy}
       aria-label={`${c.name || c.username}, ${STATUS_LABEL[c.status] || c.status}`}
       style={{ '--d': `${Math.min(index, 12) * 40}ms` }}
@@ -53,16 +55,48 @@ function ClientCard({ client: c, index, busy, onApprove, onSuspend, onReclaim, o
         </span>
       </div>
 
-      <div className="adm-balance ui-well" data-low={low}>
+      {pendingRequest && (
+        <button type="button" className="adm-card-req" onClick={onReviewRequest}>
+          <Inbox aria-hidden="true" />
+          <span>
+            Asked for <b>+{formatNumber(pendingRequest.requested_amount)}</b> credits
+          </span>
+          <span className="adm-card-req-go">Review</span>
+        </button>
+      )}
+
+      <div className="adm-balance ui-well" data-low={low} data-empty={empty || undefined}>
         <div className="adm-balance-top">
           <div>
             <span className="adm-kicker">Balance</span>
             <strong>{formatNumber(credits)}</strong>
             <small>credits</small>
           </div>
-          <span className="adm-used">{low ? 'Low balance' : `${Math.round(usedPct)}% used`}</span>
+          <span className="adm-used">
+            {empty ? (
+              <>
+                <Lock aria-hidden="true" /> Locked
+              </>
+            ) : low ? (
+              'Low balance'
+            ) : (
+              `${Math.round(usedPct)}% used`
+            )}
+          </span>
         </div>
-        <Meter value={usedPct} label="Lifetime credits used" />
+        {empty ? (
+          <div className="adm-quick" role="group" aria-label="Quick top-up">
+            <span>No credits: chat and generation are locked.</span>
+            {[10, 50].map((n) => (
+              <button key={n} type="button" className="ui-pill adm-chip" data-tone="ok" disabled={busy} onClick={() => onAllocate(c.id, n, 'Quick top-up')}>
+                <Plus aria-hidden="true" />
+                {n}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <Meter value={usedPct} label="Lifetime credits used" />
+        )}
       </div>
 
       <dl className="adm-card-stats">

@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
 import { loginHandler, signupHandler, sessionHandler, logoutHandler, validateSessionFromReq, send, authConfigured } from './api/_auth.js';
-import { FASHN_ALLOW, OPENAI_ALLOW } from './api/_proxy.js';
+import { FASHN_ALLOW } from './api/_proxy.js';
 import { chatTurnHandler, chatEnhanceHandler } from './backend/handlers/chat.js';
 import { agentJobHandler } from './backend/handlers/job.js';
 import { photoAnalyzeHandler } from './backend/handlers/photo.js';
@@ -13,10 +13,10 @@ import { adminHandler } from './backend/handlers/admin.js';
 
 /**
  * Dev/preview version of the Vercel functions: serves /api/login|session|logout and refuses
- * /fashn and /openai calls without a session, so local behaves like production.
+ * render-service calls without a session, so local behaves like production.
  */
 function devApi() {
-  const allowed = { '/api/render/': FASHN_ALLOW, '/api/assist/': OPENAI_ALLOW };
+  const allowed = { '/api/render/': FASHN_ALLOW };
   const handle = async (req, res, next) => {
     const [url] = req.url.split('?');
     if (url === '/api/login') return loginHandler(req, res);
@@ -61,7 +61,7 @@ export default defineConfig(({ mode }) => {
     console.warn('\n[fashn] FASHN_API_KEY is not set. Copy .env.example to .env and add your key.\n');
   }
   if (!env.OPENAI_API_KEY) {
-    console.warn('[openai] OPENAI_API_KEY is not set. The "OpenAI image edit" workflow will be unavailable.\n');
+    console.warn('[openai] OPENAI_API_KEY is not set. Chat, the prompt helper and catalogue listings will be unavailable.\n');
   }
 
   // When BACKEND_PORT is set, route API calls through the local Express backend
@@ -73,7 +73,6 @@ export default defineConfig(({ mode }) => {
     ? {
         // All API traffic goes through the Express backend.
         '/api/render': { target: backendOrigin, changeOrigin: false },
-        '/api/assist': { target: backendOrigin, changeOrigin: false },
         '/cdn': { target: backendOrigin, changeOrigin: false },
         '/media': { target: backendOrigin, changeOrigin: false },
         '/api': { target: backendOrigin, changeOrigin: false },
@@ -99,13 +98,6 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: true,
           rewrite: (path) => path.replace(/^\/media/, ''),
-        },
-        '/api/assist': {
-          target: 'https://api.openai.com',
-          changeOrigin: true,
-          secure: true,
-          rewrite: (path) => path.replace(/^\/api\/assist/, ''),
-          headers: { Authorization: `Bearer ${env.OPENAI_API_KEY ?? ''}` },
         },
       };
 

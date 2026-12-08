@@ -671,3 +671,69 @@ body {
   left: 0.5rem;
   right: 0.5rem;
 }
+
+/* ---------- out of credits (chat composer + studio pages) ---------- */
+.occ {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--ds-warn) 45%, transparent);
+  background: var(--ds-warn-soft);
+  color: var(--ds-ink);
+  animation: occ-in var(--ds-dur, 220ms) var(--ds-ease, ease) both;
+}
+@keyframes occ-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .occ {
+    animation: none;
+  }
+}
+.occ-icon {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  background: var(--ds-warn);
+  color: var(--ds-on-status);
+}
+.occ-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+.occ-text {
+  display: grid;
+  gap: 0.1rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+.occ-text b {
+  font-size: 0.88rem;
+}
+.occ-text span {
+  color: var(--ds-ink-2);
+}
+.occ--compact {
+  margin-bottom: 0.5rem;
+  padding: 0.6rem 0.75rem;
+}
+@media (max-width: 640px) {
+  .occ {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .occ > .ui-btn {
+    grid-column: 1 / -1;
+  }
+}
+.cbox.is-locked {
+  opacity: 0.6;
+}
+.cbox.is-locked .cbox-input {
+  cursor: not-allowed;
+}
