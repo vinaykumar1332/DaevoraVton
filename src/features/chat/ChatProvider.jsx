@@ -320,6 +320,8 @@ export function ChatProvider({ children, onJobSettled }) {
           photoMeta: Object.keys(seenMeta).length ? seenMeta : undefined,
           signal,
         });
+        // Chat tokens are billed as credits on the server; refresh the balance when this turn used one.
+        if (turn.billing?.charged > 0) settledRef.current?.();
 
         if (turn.action === 'upscale' || turn.action === 'remove_background') {
           const src = turn.target_photo ? seen[turn.target_photo - 1]?.src : base?.url;

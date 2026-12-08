@@ -11,6 +11,7 @@
 import { send, validateSessionFromReq } from './_auth.js';
 import { computeAgentCost, computeTryonCost, deductClientCredits, refundClientCredits } from '../backend/handlers/credits.js';
 import { withSafety } from '../backend/validate.js';
+import { isRunPath, ownsJob, registerFashnJob, settleFromStatus, statusJobId } from '../backend/fashnJobs.js';
 
 const MAX_BODY = 4.5 * 1024 * 1024;
 export const OPENAI_CHAT_MODELS = ['gpt-4o'];
@@ -114,16 +115,33 @@ export function makeProxy({ origin, keyName, allow }) {
           }
         }
       }
-      const upstream = await fetch(url, { method: req.method, headers, body });
+      const isFashn = keyName === 'FASHN_API_KEY';
+      const pollId = isFashn ? statusJobId(subPath) : null;
+      // A status poll only answers for the user's own jobs (checked while the upstream call runs).
+      const [upstream, owner] = await Promise.all([fetch(url, { method: req.method, headers, body }), pollId ? ownsJob(pollId, session.id) : true]);
       res.setHeader('Cache-Control', 'no-store');
+      if (!owner) return send(res, 404, { error: { name: 'NotFound', message: 'This job was not found.' } });
       if (!upstream.ok) {
         if (chargedCost > 0) await refundClientCredits(session.id, chargedCost, `Refund: ${subPath} failed`);
         return sendUpstreamError(res, upstream);
       }
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      if (isFashn && (chargedCost > 0 || pollId)) {
+        let data = null;
+        try {
+          data = JSON.parse(buf.toString());
+        } catch {}
+        if (chargedCost > 0 && isRunPath(subPath)) {
+          // Remember what was charged, so the job can be settled to its real cost when it finishes.
+          if (data?.id) await registerFashnJob(String(data.id), session.id, chargedCost, subPath);
+          else await refundClientCredits(session.id, chargedCost, `Refund: ${subPath} not started`);
+        }
+        if (pollId && data) await settleFromStatus(pollId, session.id, data, upstream.headers);
+      }
       res.statusCode = upstream.status;
       const type = upstream.headers.get('content-type');
       if (type) res.setHeader('Content-Type', type);
-      res.end(Buffer.from(await upstream.arrayBuffer()));
+      res.end(buf);
     } catch (e) {
       if (chargedCost > 0) await refundClientCredits(session.id, chargedCost, `Refund: ${subPath} error`);
       if (e.status === 413) return send(res, 413, { error: { name: 'PayloadTooLarge', message: 'The photos are too large to send together.' } });

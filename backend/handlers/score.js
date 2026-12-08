@@ -118,7 +118,7 @@ export async function scoreLookHandler(req, res) {
     if (!upstream.ok) {
       return send(res, upstream.status, { error: { name: upstreamCode(upstream.status), message: 'Quality check failed. Try again.' } });
     }
-    recordClientTokenUsage(session.id, data?.usage);
+    recordClientTokenUsage(session.id, data?.usage, { description: 'Quality check' });
     const result = summarize(data?.choices?.[0]?.message?.content);
     if (!result) return send(res, 502, { error: { name: 'NoScore', message: 'No quality result was returned.' } });
     send(res, 200, result);

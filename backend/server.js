@@ -10,6 +10,7 @@ import { photoAnalyzeHandler } from './handlers/photo.js';
 import { scoreLookHandler } from './handlers/score.js';
 import { creditsHandler, computeAgentCost, computeTryonCost, deductClientCredits, refundClientCredits } from './handlers/credits.js';
 import { adminHandler } from './handlers/admin.js';
+import { isRunPath, ownsJob, registerFashnJob, settleFromStatus, statusJobId } from './fashnJobs.js';
 
 const PORT = Number(process.env.BACKEND_PORT ?? 3001);
 const MAX_BODY = 4.5 * 1024 * 1024;
@@ -115,28 +116,36 @@ app.all('/api/render/*', async (req, res) => {
   }
 
   try {
-    const upstream = await fetch(`https://api.fashn.ai/${subPath}`, { method: req.method, headers, body });
+    const pollId = statusJobId(subPath);
+    const [upstream, owner] = await Promise.all([
+      fetch(`https://api.fashn.ai/${subPath}`, { method: req.method, headers, body }),
+      pollId ? ownsJob(pollId, session.id) : true,
+    ]);
+    if (!owner) return send(res, 404, { error: { name: 'NotFound', message: 'This job was not found.' } });
     const duration = Date.now() - tStart;
     const type = upstream.headers.get('content-type');
     const buf = Buffer.from(await upstream.arrayBuffer());
     if (!upstream.ok && chargedCost > 0) {
       await refundClientCredits(session.id, chargedCost, `Refund: ${subPath} failed`);
     }
+    let data = null;
+    try {
+      data = JSON.parse(buf.toString());
+    } catch {}
 
-    // Track job start
-    if (/^v1\/(run|agent\/images\/run)$/.test(subPath)) {
-      try {
-        const { id } = JSON.parse(buf.toString());
-        if (id) jobStore.start(id, subPath, tStart);
-      } catch {}
+    // Track job start; remember the charge so the job is settled to its real cost when it finishes
+    if (upstream.ok && isRunPath(subPath)) {
+      if (data?.id) {
+        jobStore.start(data.id, subPath, tStart);
+        if (chargedCost > 0) await registerFashnJob(String(data.id), session.id, chargedCost, subPath);
+      } else if (chargedCost > 0) {
+        await refundClientCredits(session.id, chargedCost, `Refund: ${subPath} not started`);
+      }
     }
-    // Track poll results (status updates let us see queue vs generation time)
-    if (/^v1\/(status|agent\/status)\//.test(subPath)) {
-      try {
-        const parsed = JSON.parse(buf.toString());
-        const jobId = req.path.split('/').pop();
-        jobStore.poll(jobId, parsed.status, duration);
-      } catch {}
+    // Track poll results (status updates let us see queue vs generation time), and settle finished jobs
+    if (pollId && data) {
+      jobStore.poll(pollId, data.status, duration);
+      if (upstream.ok) await settleFromStatus(pollId, session.id, data, upstream.headers);
     }
     logRequest({ endpoint: subPath, method: req.method, status: upstream.status, duration });
 
