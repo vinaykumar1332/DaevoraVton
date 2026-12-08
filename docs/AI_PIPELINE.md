@@ -1,4 +1,4 @@
-# Drapevue · AI pipeline
+# Daevora · AI pipeline
 
 This document describes every AI step in the app: how photos are analysed, how the chat assistant decides what to do, how the engine prompt is built, how the image is generated, and how the result is checked. The prompts below are copied from the source files, so they match the code on this branch.
 

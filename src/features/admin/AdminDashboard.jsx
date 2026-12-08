@@ -8,6 +8,7 @@ import { FILTERS, STATUS_LABEL, STATUS_ORDER } from './constants.js';
 import StatTile from './components/StatTile.jsx';
 import ClientCard from './components/ClientCard.jsx';
 import ActivityFeed from './components/ActivityFeed.jsx';
+import RequestCard from './components/RequestCard.jsx';
 import CreateClientModal from './components/CreateClientModal.jsx';
 import './admin.css';
 
@@ -19,6 +20,7 @@ export default function AdminDashboard({ onCreditsChanged, onPendingChange }) {
   const [tab, setTab] = useState('clients');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [requestFilter, setRequestFilter] = useState('pending');
   const [showCreate, setShowCreate] = useState(false);
   const [confirm, setConfirm] = useState(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
@@ -90,6 +92,23 @@ export default function AdminDashboard({ onCreditsChanged, onPendingChange }) {
     [mutate]
   );
 
+  const resolveRequest = useCallback(
+    async (r, decision, amount) => {
+      const grant = amount ?? r.requested_amount;
+      const ok = await mutate(r.id, () => adminApi.resolveRequest(r.id, decision, amount), {
+        summary: decision === 'approved' ? 'Request approved' : 'Request declined',
+        detail: decision === 'approved' ? `Added +${formatNumber(grant)} credits to @${r.username}.` : `Declined the request from @${r.username}.`,
+      });
+      if (ok && decision === 'approved') parent.current.onCreditsChanged?.();
+      return ok;
+    },
+    [mutate]
+  );
+  const reviewRequests = useCallback(() => {
+    setTab('requests');
+    setRequestFilter('pending');
+  }, []);
+
   const approve = useCallback((c) => setStatus(c, 'active'), [setStatus]);
   const askSuspend = useCallback(
     (c) =>
@@ -135,6 +154,13 @@ export default function AdminDashboard({ onCreditsChanged, onPendingChange }) {
       .filter((c) => (statusFilter === 'all' || c.status === statusFilter) && (!q || [c.username, c.name, c.email].some((v) => v?.toLowerCase().includes(q))))
       .sort((a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9));
   }, [allClients, deferredSearch, statusFilter]);
+
+  const requests = useMemo(() => data?.creditRequests ?? [], [data]);
+  const clientById = useMemo(() => Object.fromEntries(allClients.map((c) => [c.id, c])), [allClients]);
+  const pendingByUser = useMemo(() => Object.fromEntries(requests.filter((r) => r.status === 'pending').map((r) => [r.user_id, r])), [requests]);
+  const requestCounts = useMemo(() => ({ pending: requests.filter((r) => r.status === 'pending').length, history: requests.filter((r) => r.status !== 'pending').length }), [requests]);
+  const shownRequests = useMemo(() => requests.filter((r) => (requestFilter === 'pending' ? r.status === 'pending' : r.status !== 'pending')), [requests, requestFilter]);
+  const emptyActive = useMemo(() => allClients.filter((c) => c.status === 'active' && (c.credits ?? 0) <= 0).length, [allClients]);
 
   const transactions = data?.transactions ?? [];
   const stats = data?.stats ?? {};
@@ -229,7 +255,13 @@ export default function AdminDashboard({ onCreditsChanged, onPendingChange }) {
                     <i className="ui-dot ui-dot--pulse" aria-hidden="true" /> {stats.pendingClients} awaiting approval
                   </button>
                 ) : (
-                  `${stats.activeClients ?? 0} active · ${stats.suspendedClients ?? 0} suspended`
+                  emptyActive ? (
+                    <span className="adm-muted" data-tone="danger">
+                      {emptyActive} active with 0 credits (locked)
+                    </span>
+                  ) : (
+                    `${stats.activeClients ?? 0} active · ${stats.suspendedClients ?? 0} suspended`
+                  )
                 )
               }
             />
@@ -313,6 +345,8 @@ export default function AdminDashboard({ onCreditsChanged, onPendingChange }) {
                     onAllocate={allocate}
                     onSuspend={askSuspend}
                     onReclaim={askReclaim}
+                    pendingRequest={pendingByUser[c.id]}
+                    onReviewRequest={reviewRequests}
                   />
                 ))}
               </div>
@@ -320,70 +354,28 @@ export default function AdminDashboard({ onCreditsChanged, onPendingChange }) {
           </div>
         ) : tab === 'requests' ? (
           <div className="adm-view ui-fade" key="requests">
-            {!(data?.creditRequests || []).length ? (
-              <Empty icon={<Inbox />} title="No credit requests">
-                When clients run low on credits and request a top-up, their requests appear here.
+            <div className="adm-filters">
+              <Segmented
+                label="Filter requests"
+                value={requestFilter}
+                onChange={setRequestFilter}
+                options={[
+                  { value: 'pending', label: 'Pending', count: requestCounts.pending },
+                  { value: 'history', label: 'History', count: requestCounts.history },
+                ]}
+              />
+            </div>
+            {shownRequests.length === 0 ? (
+              <Empty icon={<Inbox />} title={requestFilter === 'pending' ? 'No pending requests' : 'No past requests'}>
+                {requestFilter === 'pending'
+                  ? 'When a client asks for credits, the request shows up here for you to approve or decline.'
+                  : 'Approved and declined requests are listed here.'}
               </Empty>
             ) : (
               <div className="adm-grid">
-                {(data?.creditRequests || []).map((reqItem) => {
-                  const isPending = reqItem.status === 'pending';
-                  const isBusy = busyId === reqItem.id;
-                  return (
-                    <div key={reqItem.id} className="adm-card ui-glass">
-                      <div className="adm-card-head">
-                        <div>
-                          <strong>{reqItem.clientName || reqItem.username}</strong>
-                          <small className="block text-muted-foreground">
-                            @{reqItem.username} · {reqItem.email}
-                          </small>
-                        </div>
-                        <span className="adm-pill" data-status={reqItem.status === 'approved' ? 'active' : reqItem.status === 'rejected' ? 'suspended' : 'pending'}>
-                          {reqItem.status}
-                        </span>
-                      </div>
-                      <div className="mt-2 flex items-baseline justify-between text-sm">
-                        <span>
-                          Requested: <b>+{formatNumber(reqItem.requested_amount)} credits</b>
-                        </span>
-                        <RelativeTime date={reqItem.created_at} />
-                      </div>
-                      {reqItem.note && <p className="mt-1.5 text-xs text-muted-foreground">“{reqItem.note}”</p>}
-                      {isPending && (
-                        <div className="mt-3 flex items-center gap-2">
-                          <Button
-                            variant="solid"
-                            size="sm"
-                            disabled={isBusy}
-                            onClick={() =>
-                              mutate(
-                                reqItem.id,
-                                () => adminApi.resolveRequest(reqItem.id, 'approved'),
-                                { summary: 'Approved', detail: `Allocated +${reqItem.requested_amount} credits to @${reqItem.username}.` }
-                              )
-                            }
-                          >
-                            {isBusy ? <Loader2 className="ui-spin" /> : <Check />} Approve &amp; Add
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={isBusy}
-                            onClick={() =>
-                              mutate(
-                                reqItem.id,
-                                () => adminApi.resolveRequest(reqItem.id, 'rejected'),
-                                { summary: 'Rejected', detail: `Declined request from @${reqItem.username}.` }
-                              )
-                            }
-                          >
-                            <X /> Reject
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                {shownRequests.map((r, i) => (
+                  <RequestCard key={r.id} request={r} client={clientById[r.user_id]} index={i} busy={busyId === r.id} onResolve={resolveRequest} />
+                ))}
               </div>
             )}
           </div>

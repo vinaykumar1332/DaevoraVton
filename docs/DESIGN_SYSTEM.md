@@ -1,4 +1,4 @@
-# Drapevue · Design system and reusable parts
+# Daevora · Design system and reusable parts
 
 What was built in the redesign, and how to reuse it when you add a page or component.
 For the AI and generation flow, see [AI_PIPELINE.md](AI_PIPELINE.md).
@@ -98,7 +98,7 @@ setPreference('dark'); // 'light' | 'dark' | 'system'
 
 | Piece | Use |
 |---|---|
-| `BRAND` | `{ name: 'Drapevue', tagline, description }`: never hard-code the name |
+| `BRAND` | `{ name: 'Daevora', tagline, description }`: never hard-code the name |
 | `BrandMark` | The logo (dress + AI sparkle), `currentColor`, size via `className` |
 | `MARK_PATHS` | The logo's SVG paths, shared by the favicon and the touch icon |
 | `AiAvatar` | The assistant's animated face |
@@ -180,3 +180,19 @@ npm audit          # 0 vulnerabilities at the time of writing
 3. Lazy-load it in `App.jsx`, add it to `PAGE_TITLES` and a nav group.
 4. Check it at 375px, 768px, landscape phone, and in both themes, with "Reduce motion" on and off.
 5. Run the build and tests.
+
+## Credits lock (0 balance)
+
+- `isOutOfCredits(credits)` / `cannotAfford(credits, cost)` in `src/lib/credits.js`. Unknown (loading) and unlimited balances never lock.
+- `<OutOfCredits onRequest pendingRequest compact />` in `src/components/common/`: the notice shown in the chat composer and at the top of studio pages. Pages stay visible; Send, Photos, Improve, Generate and the prompt helper are disabled.
+- Server: `requireActiveUser(req, res, bucket, { needCredits: true })` in `backend/guard.js` answers 402 `OutOfCredits` for chat, prompt helper, photo analysis and image jobs. The quality score is exempt (it runs after the generation that may use the last credit). Admins are never locked.
+
+## Admin
+
+- `RequestCard` (`src/features/admin/components/`): requested amount, current balance and balance after, the client's note, Approve (amount can be changed first) and Decline. The Requests tab filters Pending / History.
+- `ClientCard` flags a 0 balance as locked (red) with +10 / +50 quick top-up, and links an open request to the Requests tab.
+
+## Brand and meta
+
+- Name: `BRAND.name` = "Daevora" (app and assistant share the name).
+- `index.html`: description, keywords, Open Graph and X cards with `/og-image.jpg` (1200×630), theme colours for light and dark, web manifest, JSON-LD. `public/robots.txt` allows the site and blocks `/api/`.

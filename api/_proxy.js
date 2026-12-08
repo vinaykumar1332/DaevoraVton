@@ -10,6 +10,7 @@
 // Vercel limit: a function accepts a request body of up to 4.5 MB; the client downsizes photos for that.
 import { send, validateSessionFromReq } from './_auth.js';
 import { computeAgentCost, computeTryonCost, deductClientCredits, refundClientCredits } from '../backend/handlers/credits.js';
+import { withSafety } from '../backend/validate.js';
 
 const MAX_BODY = 4.5 * 1024 * 1024;
 export const OPENAI_CHAT_MODELS = ['gpt-4o'];
@@ -103,6 +104,10 @@ export function makeProxy({ origin, keyName, allow }) {
           const resolution = inp.resolution || '1k';
           const n = inp.num_samples || 1;
           chargedCost = subPath === 'v1/run' ? computeTryonCost(mode, resolution, n) : computeAgentCost(mode, resolution);
+          if (subPath === 'v1/agent/images/run' && typeof parsed.prompt === 'string') {
+            parsed.prompt = withSafety(parsed.prompt);
+            body = Buffer.from(JSON.stringify(parsed));
+          }
           const charge = await deductClientCredits(session.id, chargedCost, `Render (${subPath})`);
           if (!charge.ok) {
             return send(res, 429, { error: { name: 'OutOfCredits', message: charge.message || 'Insufficient credits.' } });

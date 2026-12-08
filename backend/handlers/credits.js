@@ -136,7 +136,10 @@ export async function creditsHandler(req, res) {
       .select('id, requested_amount, note, status, created_at')
       .single();
 
-    if (error) return send(res, 500, { error: 'DatabaseError', message: error.message });
+    if (error) {
+      console.error('[credits] request insert failed', error.message);
+      return send(res, 500, { error: 'DatabaseError', message: 'Could not save your request. Try again.' });
+    }
     return send(res, 201, { ok: true, request: created });
   }
 

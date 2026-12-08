@@ -28,6 +28,8 @@ import { useAuth } from '@/auth/context/AuthContext.jsx';
 import { useChat } from './ChatProvider.jsx';
 import CatalogListing from './CatalogListing.jsx';
 import CapabilityList from './CapabilityList.jsx';
+import OutOfCredits from '@/components/common/OutOfCredits.jsx';
+import { isOutOfCredits } from '@/lib/credits.js';
 import { uid } from './chatReducer.js';
 
 const MAX_PHOTOS = 8;
@@ -120,7 +122,7 @@ function QuickActions({ mood, onPick, onOpenPage }) {
   );
 }
 
-export default function ChatStudio({ onNavigate }) {
+export default function ChatStudio({ onNavigate, credits, onRequestCredits }) {
   const { state, active, run, send, runTool, resend, regenerate, regenerateWith, setFeedback, stop, newChat, selectChat, deleteChat } = useChat();
   const [pending, setPending] = useState([]); // photos attached to the message being written
   const [photoMeta, setPhotoMeta] = useState({}); // { [photoId]: analysis } — populated async on upload
@@ -141,6 +143,7 @@ export default function ChatStudio({ onNavigate }) {
   const waitingFiles = useRef(null); // photos picked before the user agreed, added once they do
   // Opens the file picker, or asks for consent first.
   function openPicker() {
+    if (locked) return;
     if (!consented) return setAskConsent(true);
     fileRef.current?.click();
   }
@@ -156,6 +159,8 @@ export default function ChatStudio({ onNavigate }) {
   const taRef = useRef(null);
 
   const busy = !!run; // one job at a time, in any chat
+  const locked = isOutOfCredits(credits); // 0 credits: the chat stays readable, sending is locked
+  const blocked = busy || locked;
   const busyHere = run?.chatId === active?.id;
   const isEmpty = !busy && (active?.messages.length ?? 0) <= 1;
   const elapsed = useElapsed(run?.startedAt);
@@ -220,7 +225,7 @@ export default function ChatStudio({ onNavigate }) {
 
   async function enhance() {
     const t = input.trim();
-    if (!t || enhancing || busy) return;
+    if (!t || enhancing || blocked) return;
     setEnhancing(true);
     try {
       setInput(await enhanceRequest({ text: t, photoCount: active.photos.length + pending.length }));
@@ -242,7 +247,7 @@ export default function ChatStudio({ onNavigate }) {
 
   function submit(textOverride) {
     const text = (textOverride ?? input).trim();
-    if (busy || (!text && !pending.length)) return;
+    if (blocked || (!text && !pending.length)) return;
     setAtBottom(true);
     const isLastAttached = pending.some((p) => p.src === active.lastResult?.url);
     const editOf = editOn && active.lastResult && !isLastAttached ? active.lastResult : null;
@@ -419,7 +424,9 @@ export default function ChatStudio({ onNavigate }) {
             </section>
           )}
 
-          <div className={`cbox ${busy ? 'is-busy' : ''}`}>
+          {locked && <OutOfCredits onRequest={onRequestCredits} pendingRequest={credits?.pendingRequest} compact />}
+
+          <div className={`cbox ${busy ? 'is-busy' : ''} ${locked ? 'is-locked' : ''}`}>
             {pending.length > 0 && (
               <div className="cattach" role="group" aria-label={`${pending.length} of ${MAX_PHOTOS} photos attached`}>
                 {pending.map((p, i) => {
@@ -460,7 +467,7 @@ export default function ChatStudio({ onNavigate }) {
                   );
                 })}
                 {pending.length < MAX_PHOTOS && (
-                  <button type="button" className="cattach-add" aria-label="Attach more photos" onClick={openPicker} disabled={busy}>
+                  <button type="button" className="cattach-add" aria-label="Attach more photos" onClick={openPicker} disabled={blocked}>
                     <Plus aria-hidden="true" />
                   </button>
                 )}
@@ -475,10 +482,10 @@ export default function ChatStudio({ onNavigate }) {
               className="cbox-input"
               rows={1}
               value={input}
-              readOnly={busy}
-              aria-disabled={busy || undefined}
+              readOnly={blocked}
+              aria-disabled={blocked || undefined}
               aria-label="Message"
-              placeholder={busy && !busyHere ? 'Wait for the other chat to finish…' : pending.length ? 'Say what to do with these photos…' : 'Describe the look, or add photos…'}
+              placeholder={locked ? 'Request credits to start chatting' : busy && !busyHere ? 'Wait for the other chat to finish…' : pending.length ? 'Say what to do with these photos…' : 'Describe the look, or add photos…'}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -502,12 +509,12 @@ export default function ChatStudio({ onNavigate }) {
                 aria-label="Attach photos"
                 data-tip={editOn && active.lastResult ? 'Add photos to the last look' : 'Attach photos'}
                 onClick={openPicker}
-                disabled={busy || pending.length >= MAX_PHOTOS}
+                disabled={blocked || pending.length >= MAX_PHOTOS}
               >
                 <Paperclip aria-hidden="true" />
                 <span className="cbtn-label">Photos</span>
               </button>
-              <button type="button" className="cbtn cbtn-text" onClick={enhance} disabled={!input.trim() || enhancing || busy}>
+              <button type="button" className="cbtn cbtn-text" onClick={enhance} disabled={!input.trim() || enhancing || blocked}>
                 {enhancing ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Sparkles aria-hidden="true" />}
                 {enhancing ? 'Improving…' : 'Improve'}
               </button>
@@ -516,7 +523,7 @@ export default function ChatStudio({ onNavigate }) {
                   <Square aria-hidden="true" />
                 </button>
               ) : (
-                <button type="button" className="csend" aria-label="Send" onClick={() => submit()} disabled={busy || (!input.trim() && !pending.length)}>
+                <button type="button" className="csend" aria-label="Send" onClick={() => submit()} disabled={blocked || (!input.trim() && !pending.length)}>
                   <ArrowUp aria-hidden="true" />
                 </button>
               )}

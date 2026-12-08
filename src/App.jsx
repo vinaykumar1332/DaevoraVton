@@ -263,7 +263,7 @@ export default function App() {
                   onRequestCredits={() => setRequestOpen(true)}
                 />
               ) : (
-                <ChatStudio onNavigate={go} />
+                <ChatStudio onNavigate={go} credits={credits} onRequestCredits={() => setRequestOpen(true)} />
               )}
             </div>
           </Suspense>

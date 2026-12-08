@@ -6,7 +6,7 @@ const ERRORS = {
   RateLimitExceeded: ['The image service is busy', 'Trying again in a few seconds. You can also wait a moment and press the button again.'],
   ConcurrencyLimitExceeded: ['Busy right now', 'Several images are already being made. Wait for one to finish.'],
   RateLimit: ['The image service is busy', 'Trying again in a few seconds. You can also wait a moment and press the button again.'],
-  OutOfCredits: ['Not enough credits', 'Top up your credits, then try again.'],
+  OutOfCredits: ['Not enough credits', 'Request credits from the admin, then try again.'],
   BadRequest: ['Check your photos', 'The photos or settings were not accepted. Try different photos or a shorter prompt.'],
   NoImageGenerated: ['No image was made', 'Try different photos, or describe the look more clearly.'],
   ImageLoadError: ['A photo could not be read', 'Upload the photo again as a JPEG or PNG.'],

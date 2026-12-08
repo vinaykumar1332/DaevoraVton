@@ -33,11 +33,24 @@ export function requireUser(req, res, bucket) {
   return session;
 }
 
-/** Async version that also validates live Supabase profile status === 'active'. */
-export async function requireActiveUser(req, res, bucket) {
+/** True when a client has a known balance of 0 or less. Admins and setups without a credit wallet are never out. */
+export function outOfCredits(session) {
+  return !!session && session.role !== 'admin' && typeof session.credits === 'number' && session.credits <= 0;
+}
+
+/**
+ * Async version that also validates live Supabase profile status === 'active'.
+ * needCredits: refuse (402 OutOfCredits) when the client's balance is 0, so a new or empty account
+ * cannot spend AI tokens on chat, photo analysis or the prompt helper.
+ */
+export async function requireActiveUser(req, res, bucket, { needCredits = false } = {}) {
   const session = await validateSessionFromReq(req);
   if (!session) {
     send(res, 401, { error: { name: 'SessionExpired', message: 'Please sign in again.' } }, { 'X-Session-Expired': '1' });
+    return null;
+  }
+  if (needCredits && outOfCredits(session)) {
+    send(res, 402, { error: { name: 'OutOfCredits', message: 'You have no credits left. Request credits from the admin to continue.' } });
     return null;
   }
   if (overBudget(`${bucket}:${session.username}`, LIMITS[bucket], Date.now())) {

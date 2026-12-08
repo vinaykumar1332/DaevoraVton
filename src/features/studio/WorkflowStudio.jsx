@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Coins, Plus, ShieldCheck, Sparkles, Square } from 'lucide-react';
+import { ArrowRight, Coins, Lock, Plus, ShieldCheck, Sparkles, Square } from 'lucide-react';
 import { findWorkflow } from '@/workflows/engines.js';
 import { CHAT_ENHANCE } from '@/api/endpoints.js';
 import { downloadImage } from '@/api/fashn.js';
@@ -9,6 +9,8 @@ import { formatNumber } from '@/lib/format.js';
 import { CONSENT_TEXT, readConsent, writeConsent } from '@/lib/photoConsent.js';
 import { useElapsed } from '@/hooks/useElapsed.js';
 import { useAuth } from '@/auth/context/AuthContext.jsx';
+import OutOfCredits from '@/components/common/OutOfCredits.jsx';
+import { cannotAfford, isOutOfCredits } from '@/lib/credits.js';
 import { Button, Modal, Pill } from '@/components/kit';
 import Lightbox from '@/components/common/Lightbox.jsx';
 import UploadSlot from './components/UploadSlot.jsx';
@@ -17,7 +19,7 @@ import ResultTile from './components/ResultTile.jsx';
 import './studio.css';
 
 const HISTORY_MAX = 12;
-const FILE_PREFIX = 'drapevue';
+const FILE_PREFIX = 'daevora';
 
 function defaultsFor(workflow) {
   const init = {};
@@ -86,12 +88,13 @@ export default function WorkflowStudio({ workflowId, credits, onJobSettled, onRe
   const primary = imageFields[0];
   const cost = workflow.credits?.(values) ?? 1;
   const balance = credits?.unlimited ? null : credits?.total;
-  const short = balance != null && cost > balance;
+  const short = cannotAfford(credits, cost);
+  const locked = isOutOfCredits(credits);
   const running = !!run;
   const phase = running ? 'running' : error ? 'error' : result ? 'done' : 'empty';
 
   async function generate() {
-    if (running || missing.length) return;
+    if (running || missing.length || short) return;
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     const before = values[primary?.key]?.src ?? null;
@@ -119,7 +122,7 @@ export default function WorkflowStudio({ workflowId, credits, onJobSettled, onRe
   }
 
   async function suggestPrompt(fieldKey) {
-    if (suggestingKey || running) return;
+    if (suggestingKey || running || locked) return;
     setSuggestingKey(fieldKey);
     try {
       const photoCount = workflow.fields.filter((f) => f.type === 'image' && values[f.key]?.src).length;
@@ -180,6 +183,8 @@ export default function WorkflowStudio({ workflowId, credits, onJobSettled, onRe
         </div>
         <p>{workflow.blurb}</p>
       </header>
+
+      {locked && onRequestCredits && <OutOfCredits onRequest={onRequestCredits} pendingRequest={credits?.pendingRequest} />}
 
       {/* inputs + inputs -> result */}
       <section className="st-stage" aria-label="Photos" data-inputs={imageFields.length} style={{ '--inputs': imageFields.length }}>
@@ -255,7 +260,7 @@ export default function WorkflowStudio({ workflowId, credits, onJobSettled, onRe
             <b>{cost}</b> {cost === 1 ? 'credit' : 'credits'}
             {balance != null && <small> · {formatNumber(balance)} left</small>}
           </span>
-          {short && requestCreditsButton}
+          {short && !locked && requestCreditsButton}
           {running ? (
             <Button className="st-go-btn" onClick={() => abortRef.current?.abort()}>
               <Square aria-hidden="true" />
@@ -263,8 +268,8 @@ export default function WorkflowStudio({ workflowId, credits, onJobSettled, onRe
             </Button>
           ) : (
             <Button className="st-go-btn" variant="solid" onClick={generate} disabled={missing.length > 0 || short} title="Ctrl + Enter">
-              <Sparkles aria-hidden="true" />
-              Generate
+              {short ? <Lock aria-hidden="true" /> : <Sparkles aria-hidden="true" />}
+              {locked ? 'No credits' : short ? 'Not enough credits' : 'Generate'}
             </Button>
           )}
         </div>

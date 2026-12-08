@@ -83,7 +83,7 @@ Set spending limits in the FASHN and OpenAI dashboards, and rotate a key if it w
 ## Deploying to Vercel
 
 Locally, the Vite proxy adds the API keys. On Vercel there is no Vite server, so the same job is done by
-serverless functions in `api/` (`/api/render/*` and `/api/assist/*`), wired up by `vercel.json`. `/cdn/*` and `/media/*`
+serverless functions in `api/` (`/api/render/*` plus the guarded chat, job, photo and admin routes), wired up by `vercel.json`. `/cdn/*` and `/media/*`
 are plain rewrites and every other path falls back to `index.html`, so pages like `/ai-studio` survive a refresh.
 
 1. In the Vercel project go to **Settings → Environment Variables** and add, for Production (and Preview if you use it):

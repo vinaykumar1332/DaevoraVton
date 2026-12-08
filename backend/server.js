@@ -2,7 +2,7 @@
 import 'dotenv/config';
 import express from 'express';
 import { loginHandler, signupHandler, sessionHandler, logoutHandler, validateSessionFromReq, send } from '../api/_auth.js';
-import { FASHN_ALLOW, OPENAI_ALLOW, OPENAI_CHAT_MODELS } from '../api/_proxy.js';
+import { FASHN_ALLOW } from '../api/_proxy.js';
 import { jobStore, logRequest } from './metrics.js';
 import { chatTurnHandler, chatEnhanceHandler } from './handlers/chat.js';
 import { agentJobHandler } from './handlers/job.js';
@@ -147,56 +147,6 @@ app.all('/api/render/*', async (req, res) => {
   } catch {
     if (chargedCost > 0) await refundClientCredits(session.id, chargedCost, `Refund: ${subPath} error`);
     send(res, 502, { error: { name: 'UnavailableError', message: 'FASHN service could not be reached.' } });
-  }
-});
-
-// --- OpenAI proxy with timing ---
-app.all('/api/assist/*', async (req, res) => {
-  if (!(await validateSessionFromReq(req))) {
-    return send(res, 401, { error: { name: 'SessionExpired', message: 'Please sign in again.' } }, { 'X-Session-Expired': '1' });
-  }
-  const key = process.env.OPENAI_API_KEY;
-  if (!key) return send(res, 500, { error: { name: 'UnauthorizedAccess', message: 'OPENAI_API_KEY is not set.' } });
-
-  const subPath = req.path.startsWith('/api/assist/') ? req.path.slice('/api/assist/'.length) : '';
-  if (!OPENAI_ALLOW.some((a) => a.method === req.method && a.re.test(subPath))) {
-    return send(res, 403, { error: { name: 'Forbidden', message: 'This endpoint is not available.' } });
-  }
-
-  const headers = { Authorization: `Bearer ${key}` };
-  if (req.headers['content-type']) headers['Content-Type'] = req.headers['content-type'];
-
-  let body;
-  const tStart = Date.now();
-  try {
-    if (!['GET', 'HEAD'].includes(req.method)) {
-      body = await rawBody(req);
-      // Model allow-list for chat completions only (image edits are multipart)
-      if (subPath === 'v1/chat/completions' && /json/.test(req.headers['content-type'] ?? '')) {
-        const { model } = JSON.parse(body.toString());
-        if (!OPENAI_CHAT_MODELS.includes(model)) {
-          return send(res, 403, { error: { name: 'Forbidden', message: 'This model is not available.' } });
-        }
-      }
-    }
-  } catch (e) {
-    return e.status === 413
-      ? send(res, 413, { error: { name: 'PayloadTooLarge', message: 'Request too large.' } })
-      : send(res, 400, { error: { name: 'BadRequest', message: 'Could not read request.' } });
-  }
-
-  try {
-    const upstream = await fetch(`https://api.openai.com/${subPath}`, { method: req.method, headers, body });
-    const duration = Date.now() - tStart;
-    const type = upstream.headers.get('content-type');
-    const buf = Buffer.from(await upstream.arrayBuffer());
-    logRequest({ endpoint: `openai/${subPath}`, method: req.method, status: upstream.status, duration });
-    res.status(upstream.status);
-    if (type) res.setHeader('Content-Type', type);
-    res.setHeader('Cache-Control', 'no-store');
-    res.end(buf);
-  } catch {
-    send(res, 502, { error: { name: 'UnavailableError', message: 'OpenAI could not be reached.' } });
   }
 });
 

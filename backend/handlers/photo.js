@@ -52,7 +52,7 @@ Reply with JSON only. Be concise. If uncertain, omit the field rather than guess
 /** POST /api/photo/analyze — { src: string (data URI or https URL) } → analysis object */
 export async function photoAnalyzeHandler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
-  const session = await requireActiveUser(req, res, 'photo');
+  const session = await requireActiveUser(req, res, 'photo', { needCredits: true });
   if (!session) return;
   const openaiKey = process.env.OPENAI_API_KEY;
   if (!openaiKey) return send(res, 500, { error: { name: 'UnauthorizedAccess', message: 'OPENAI_API_KEY is not set.' } });

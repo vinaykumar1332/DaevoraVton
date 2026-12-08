@@ -1,7 +1,7 @@
-/* Drapevue mark: a dress silhouette (fashion) with a draped neckline, and an AI sparkle beside it.
+/* Daevora mark: a dress silhouette (fashion) with a draped neckline, and an AI sparkle beside it.
    Drawn with currentColor, so it follows whatever surface it sits on. */
 export const BRAND = Object.freeze({
-  name: 'Drapevue',
+  name: 'Daevora',
   tagline: "See it on before it's made.",
   description: 'AI virtual try-on studio',
 });

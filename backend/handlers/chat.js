@@ -6,6 +6,10 @@ import { chatTurn, enhanceRequest } from '../agents/chat.js';
 import { jobStore } from '../metrics.js';
 import { requireActiveUser } from '../guard.js';
 import { recordClientTokenUsage } from './credits.js';
+import { chatTurnInput } from '../validate.js';
+
+/** Only errors we raised on purpose carry a message the user may see; anything else is generic. */
+const safeError = (e, fallback) => ({ name: e?.name === 'ApiError' || e?.code ? e.code ?? 'Error' : 'Error', message: e?.name === 'ApiError' ? e.message : fallback });
 
 const MAX_BODY = 20 * 1024 * 1024; // chat requests carry base64 photos
 
@@ -23,7 +27,7 @@ async function rawBody(req) {
 /** POST /api/chat/turn */
 export async function chatTurnHandler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
-  const session = await requireActiveUser(req, res, 'chat');
+  const session = await requireActiveUser(req, res, 'chat', { needCredits: true });
   if (!session) return;
   const openaiKey = process.env.OPENAI_API_KEY;
   if (!openaiKey) return send(res, 500, { error: { name: 'UnauthorizedAccess', message: 'OPENAI_API_KEY is not set on the server.' } });
@@ -35,12 +39,14 @@ export async function chatTurnHandler(req, res) {
     return send(res, e.status === 413 ? 413 : 400, { error: { name: 'BadRequest', message: 'Invalid request body.' } });
   }
 
+  const checked = chatTurnInput(input);
+  if (checked.error) return send(res, 400, { error: { name: 'BadRequest', message: checked.error } });
+
   const tStart = Date.now();
   try {
     const turn = await chatTurn({
-      ...input,
+      ...checked.value,
       openaiKey,
-      photoMeta: input.photoMeta ?? {},
       userId: session.username,
       onUsage: (u) => recordClientTokenUsage(session.id, u),
     });
@@ -49,14 +55,15 @@ export async function chatTurnHandler(req, res) {
     send(res, 200, turn);
   } catch (e) {
     const status = e.status ?? 502;
-    send(res, status, { error: { name: e.code ?? 'Error', message: e.message ?? 'Chat turn failed.' } });
+    if (!e?.status) console.error('[chat] turn failed', e);
+    send(res, status, { error: safeError(e, 'The assistant could not answer. Try again.') });
   }
 }
 
 /** POST /api/chat/enhance */
 export async function chatEnhanceHandler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
-  const session = await requireActiveUser(req, res, 'chat');
+  const session = await requireActiveUser(req, res, 'chat', { needCredits: true });
   if (!session) return;
   const openaiKey = process.env.OPENAI_API_KEY;
   if (!openaiKey) return send(res, 500, { error: { name: 'UnauthorizedAccess', message: 'OPENAI_API_KEY is not set.' } });
@@ -72,6 +79,7 @@ export async function chatEnhanceHandler(req, res) {
     const text = await enhanceRequest({ ...input, openaiKey, onUsage: (u) => recordClientTokenUsage(session.id, u) });
     send(res, 200, { text });
   } catch (e) {
-    send(res, e.status ?? 502, { error: { name: e.code ?? 'Error', message: e.message ?? 'Enhance failed.' } });
+    if (!e?.status) console.error('[chat] enhance failed', e);
+    send(res, e.status ?? 502, { error: safeError(e, 'Could not improve the text. Try again.') });
   }
 }

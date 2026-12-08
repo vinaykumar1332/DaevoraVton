@@ -9,10 +9,6 @@
       "destination": "/api/render?path=:path*"
     },
     {
-      "source": "/api/assist/:path*",
-      "destination": "/api/assist?path=:path*"
-    },
-    {
       "source": "/cdn/:path*",
       "destination": "https://cdn.fashn.ai/:path*"
     },
