@@ -188,6 +188,9 @@ export async function getCredits(signal) {
     total: c?.total ?? c?.balance ?? null,
     subscription: c?.subscription ?? null,
     onDemand: c?.on_demand ?? null,
+    unlimited: Boolean(data?.unlimited),
+    pendingRequest: data?.pendingRequest ?? null,
+    upstreamPool: data?.upstreamPool ?? null,
     raw: data,
   };
 }

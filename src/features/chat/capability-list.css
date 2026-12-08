@@ -1,0 +1,85 @@
+/* Feature list under a bot reply ("what can you do?"). Tokens only, so light and dark both work. */
+.cap {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+  gap: 0.45rem;
+  width: min(100%, 40rem);
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cap-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.65rem;
+  border: 1px solid var(--ds-line-strong);
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  animation: cap-in var(--ds-dur, 220ms) var(--ds-ease, ease) both;
+  animation-delay: calc(var(--i, 0) * 35ms);
+  transition: border-color var(--ds-dur-fast, 120ms) var(--ds-ease, ease);
+}
+.cap-item:hover {
+  border-color: var(--ds-ink-3);
+}
+@keyframes cap-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cap-item {
+    animation: none;
+  }
+}
+.cap-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  background: var(--ds-ink);
+  color: var(--ds-on-ink);
+}
+.cap-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+.cap-text {
+  display: grid;
+  gap: 0.05rem;
+  min-width: 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+.cap-text b {
+  font-size: 0.82rem;
+}
+.cap-text span {
+  color: var(--ds-ink-2);
+}
+.cap-text small {
+  color: var(--ds-ink-3);
+  font-size: 0.68rem;
+}
+.cap-try {
+  align-self: center;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--ds-line-strong);
+  background: none;
+  color: var(--ds-ink);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cap-try:hover {
+  background: var(--ds-ink);
+  color: var(--ds-on-ink);
+}
+.cap-try:focus-visible {
+  outline: 2px solid var(--ds-focus, var(--ds-ink));
+  outline-offset: 1px;
+}

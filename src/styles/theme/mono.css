@@ -159,11 +159,6 @@ body {
   background: var(--ds-ink);
   color: var(--ds-on-ink);
 }
-.sb-credits b,
-.credit-chip b {
-  background: var(--ds-wash-2);
-  color: var(--ds-ink);
-}
 .sb-signout,
 .sb-toggle,
 .sb-theme {
@@ -193,11 +188,6 @@ body {
 }
 .sb-theme:hover svg {
   transform: rotate(-20deg) scale(1.08);
-}
-.credit-chip {
-  background: var(--ds-glass-2);
-  border: 1px solid var(--ds-line);
-  color: var(--ds-ink);
 }
 
 /* ---------- scrolling ----------
@@ -333,4 +323,351 @@ body {
   .page-enter {
     animation: none;
   }
+}
+
+/* ---------- chat messages: assistant on the left, you on the right ----------
+   The assistant: avatar + name label, outlined card. You: your initial, filled bubble on the right. */
+.chat-log .msg {
+  align-items: flex-start;
+  gap: 0.6rem;
+  max-width: min(44rem, 86%);
+  animation: msg-in-left var(--ds-dur-slow) var(--ds-spring) both;
+  transform-origin: 0 0;
+}
+.chat-log .msg.bot {
+  align-self: flex-start;
+}
+.chat-log .msg.user {
+  align-self: flex-end;
+  max-width: min(36rem, 80%);
+  animation-name: msg-in-right;
+  transform-origin: 100% 0;
+}
+.chat-log .msg.bot:has(.bubble.result),
+.chat-log .msg.loader-msg {
+  max-width: min(46rem, 94%);
+}
+
+/* small avatars, level with the top of the bubble (under the name label) */
+.chat-log .msg > .avatar {
+  width: 2rem;
+  height: 2rem;
+  margin-top: 1.2rem;
+  font-size: 0.78rem;
+  animation: msg-avatar-in var(--ds-dur-slow) var(--ds-spring) both;
+}
+.chat-log .msg.bot > .avatar:not(:has(+ .msg-col)) {
+  margin-top: 0; /* typing row has no name label */
+}
+
+/* your initial: the shared kit Avatar (same as the sidebar profile), level with the top of your bubble */
+.chat-log .msg.user > .user-avatar {
+  margin-top: 0;
+}
+
+.chat-log .msg-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.chat-log .msg.bot .msg-col {
+  align-items: flex-start;
+}
+.chat-log .msg.user .msg-col {
+  align-items: flex-end;
+}
+.msg-who {
+  padding: 0 0.15rem;
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: var(--ds-ink-3);
+}
+
+/* bubbles: assistant = outlined card, you = filled */
+.chat-log .msg .bubble {
+  padding: 0.6rem 0.85rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  box-shadow: none;
+}
+.chat-log .msg.bot .bubble {
+  background: var(--ds-white);
+  color: var(--ds-ink);
+  border: 1px solid var(--ds-line);
+  box-shadow: var(--ds-shadow-sm);
+}
+.chat-log .msg.user .bubble {
+  max-width: 100%;
+  background: var(--ds-ink);
+  color: var(--ds-on-ink);
+  border: 1px solid var(--ds-ink);
+}
+:root[data-theme='dark'] .chat-log .msg.bot .bubble {
+  background: rgb(255 255 255 / 0.045);
+  border-color: rgb(255 255 255 / 0.1);
+  box-shadow: none;
+}
+:root[data-theme='dark'] .chat-log .msg.user .bubble {
+  background: rgb(255 255 255 / 0.14);
+  color: var(--ds-ink);
+  border-color: rgb(255 255 255 / 0.2);
+  box-shadow: none;
+}
+.chat-log .msg .bubble.editing {
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+}
+
+/* "New messages" jump: a small glass chip instead of a white slab */
+.chat-log .jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--ds-line-strong);
+  background: var(--ds-glass-3);
+  color: var(--ds-ink);
+  box-shadow: var(--ds-shadow-md);
+  backdrop-filter: var(--ds-blur);
+  -webkit-backdrop-filter: var(--ds-blur);
+  font-size: 0.75rem;
+}
+.chat-log .jump:hover {
+  background: var(--ds-white);
+}
+
+@keyframes msg-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-12px) scale(0.98);
+  }
+}
+@keyframes msg-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(12px) scale(0.98);
+  }
+}
+@keyframes msg-avatar-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@media (max-width: 640px) {
+  .chat-log .msg,
+  .chat-log .msg.user {
+    max-width: 94%;
+  }
+  .chat-log .msg .bubble {
+    font-size: 0.86rem;
+  }
+  .chat-log .msg > .avatar {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-log .msg,
+  .chat-log .msg > .avatar {
+    animation: none;
+  }
+}
+:root[data-motion='reduce'] .chat-log .msg,
+:root[data-motion='reduce'] .chat-log .msg > .avatar {
+  animation: none;
+}
+
+/* ---------- credit badge (phone header + sidebar): icon + amount, no filled blob ---------- */
+.credit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius);
+  background: var(--ds-glass-2);
+  color: var(--ds-ink-2);
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--ds-dur) var(--ds-ease), color var(--ds-dur) var(--ds-ease), background-color var(--ds-dur) var(--ds-ease);
+}
+.credit-badge:hover:not(:disabled) {
+  border-color: var(--ds-line-strong);
+  color: var(--ds-ink);
+}
+.credit-badge:focus-visible {
+  outline: none;
+  box-shadow: var(--ds-focus);
+}
+.credit-badge:disabled {
+  cursor: progress;
+}
+.credit-badge svg {
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.credit-badge b {
+  padding: 0;
+  background: none;
+  color: var(--ds-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.credit-badge[data-unlimited] svg {
+  color: var(--ds-ok);
+}
+.credit-badge[data-low] svg,
+.credit-badge[data-low] b {
+  color: var(--ds-warn);
+}
+.credit-badge-spin {
+  animation: credit-spin 0.8s linear infinite;
+}
+@keyframes credit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.sidebar .sb-credits.credit-badge {
+  align-self: flex-start;
+  padding: 0.2rem 0.45rem;
+  font-size: 0.7rem;
+}
+.sidebar[data-collapsed='true'] .credit-badge-word {
+  display: none;
+}
+
+/* ---------- phone header: menu, logo and credits on one line, matching sizes ---------- */
+.topbar-mobile {
+  gap: 0.6rem;
+  min-height: 3.25rem;
+}
+.topbar-mobile .nav-toggle {
+  width: 2.5rem;
+  height: 2.5rem;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius);
+  background: var(--ds-glass-2);
+  color: var(--ds-ink);
+}
+.topbar-mobile .nav-toggle:hover {
+  border-color: var(--ds-line-strong);
+  background: var(--ds-wash-2);
+}
+.topbar-mobile .brand-mark {
+  width: 2rem;
+  height: 2rem;
+}
+.topbar-mobile .brand-mark svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.topbar-mobile-title {
+  font-family: var(--font-display, inherit);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.topbar-mobile .credit-chip {
+  height: 2.5rem;
+  min-height: 0;
+  margin-left: auto;
+  padding: 0 0.75rem;
+  font-size: 0.78rem;
+}
+@media (max-width: 360px) {
+  .topbar-mobile-title {
+    display: none;
+  }
+}
+
+/* ---------- photo tags on chat upload thumbnails ----------
+   They sit on top of a photo, so they use fixed caption colours (light on dark glass) in both themes. */
+.cattach-overlay {
+  gap: 0.25rem;
+  padding: 1.6rem 0.35rem 0.35rem;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0));
+}
+.cattach-overlay .cattach-chip {
+  max-width: calc(100% - 2rem);
+  padding: 0.15rem 0.4rem;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  font-size: 0.64rem;
+  font-weight: 650;
+  text-transform: capitalize;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.cattach-overlay .cattach-chip.cattach-more {
+  flex: none;
+  border-color: transparent;
+  background: #fff !important;
+  color: #0a0a0a !important;
+}
+
+/* ---------- sidebar header: compact logo + name, collapse button on the right ---------- */
+.sidebar .sb-head {
+  position: relative;
+  gap: 0.6rem;
+  min-height: 3rem;
+  padding: 0.15rem 0.25rem 0.75rem;
+  margin-bottom: 0.5rem;
+  border-bottom: 0;
+}
+/* a straight divider (a border here would be bent by the global corner radius) */
+.sidebar .sb-head::after {
+  content: '';
+  position: absolute;
+  left: 0.25rem;
+  right: 0.25rem;
+  bottom: 0;
+  height: 1px;
+  border-radius: 0 !important;
+  background: var(--ds-line);
+}
+.sidebar .sb-head .brand-mark {
+  width: 2rem;
+  height: 2rem;
+}
+.sidebar .sb-head .brand-mark svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.sidebar .sb-brand-text strong {
+  overflow: hidden;
+  font-family: var(--font-display, inherit);
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  text-overflow: ellipsis;
+}
+.sidebar .sb-toggle {
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid transparent;
+  color: var(--ds-ink-3);
+}
+.sidebar .sb-toggle:hover {
+  border-color: var(--ds-line);
+  background: var(--ds-wash-2);
+  color: var(--ds-ink);
+}
+.sidebar[data-collapsed='true'] .sb-head {
+  padding-bottom: 0.75rem;
+}
+.sidebar[data-collapsed='true'] .sb-head::after {
+  left: 0.5rem;
+  right: 0.5rem;
 }

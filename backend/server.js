@@ -1,13 +1,4 @@
-// Local Express backend for DaevoraVton.
-// Proxies FASHN and OpenAI calls server-side (API keys never reach the browser) and
-// records per-job timing to help diagnose generation duration.
-//
-// Usage:
-//   npm run server         — start only the backend (port 3001)
-//   npm run dev:full       — start frontend + backend together
-//
-// Set BACKEND_PORT in .env to use a different port.
-// Set BACKEND_PORT in .env to activate backend mode in the Vite dev proxy.
+
 import 'dotenv/config';
 import express from 'express';
 import { loginHandler, signupHandler, sessionHandler, logoutHandler, validateSessionFromReq, send } from '../api/_auth.js';
@@ -60,7 +51,7 @@ app.get('/api/session', sessionHandler);
 app.post('/api/logout', logoutHandler);
 
 // --- Credits & Admin ---
-app.get('/api/credits', creditsHandler);
+app.all('/api/credits', creditsHandler);
 app.all('/api/admin', adminHandler);
 
 // --- AI chat and prompt (backend owns all OpenAI logic) ---

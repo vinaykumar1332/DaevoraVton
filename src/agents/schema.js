@@ -2,7 +2,7 @@
 // Strict mode requires every property to be listed as required, so optional values are nullable.
 // parseTurnReply() validates the reply again on our side, because the model can still return bad values.
 
-const ACTIONS = ['reply', 'generate', 'upscale', 'remove_background'];
+const ACTIONS = ['reply', 'generate', 'upscale', 'remove_background', 'catalog', 'help'];
 const VIEWS = ['front', 'back', 'side', 'three-quarter'];
 
 const nullable = (type) => ({ type: [type, 'null'] });
@@ -33,13 +33,14 @@ const photoNote = {
 const styling = {
   type: 'object',
   additionalProperties: false,
-  required: ['tuck', 'sleeves', 'fit', 'pose', 'model', 'add', 'remove'],
+  required: ['tuck', 'sleeves', 'fit', 'pose', 'model', 'background', 'add', 'remove'],
   properties: {
     tuck: str,
     sleeves: str,
     fit: str,
     pose: str,
     model: str,
+    background: str,
     add: { type: 'array', items: { type: 'string' } },
     remove: { type: 'array', items: { type: 'string' } },
   },

@@ -114,8 +114,10 @@ export default function ResultBubble({ m, onOpen, onTool, onRegenerate, onAttach
   return (
     <div className="msg bot">
       <AiAvatar className="avatar" still />
+      <div className="msg-col">
+      <span className="msg-who" aria-hidden="true">{BOT_NAME}</span>
       <div className="bubble result">
-        <span className="bot-name">{BOT_NAME}</span>
+        <span className="sr-only">{BOT_NAME}: </span>
         <p>{m.text}</p>
         {(KIND_LABEL[m.kind] || m.seconds != null) && (
           <small className="gen-time">
@@ -377,6 +379,7 @@ export default function ResultBubble({ m, onOpen, onTool, onRegenerate, onAttach
           document.body
           )}
 
+      </div>
       </div>
     </div>
   );

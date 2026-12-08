@@ -111,6 +111,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwindcss(), ...(backendOrigin ? [] : [devApi()])],
+    build: { cssMinify: true },
     resolve: { alias: { '@': path.resolve(process.cwd(), 'src') } },
     test: {
       environment: 'jsdom',

@@ -45,3 +45,22 @@ describe('preflight', () => {
     expect(preflight({ usePrevious: false, usePhotos: [1, 2], styling: {} }, [model(1), garment(2)])).toEqual({ ok: true });
   });
 });
+
+describe('person photo with no separate garment', () => {
+  const facts = [{ photo: 1, role: 'model', view: 'front' }];
+  const plan = (styling) => ({ usePrevious: false, usePhotos: [1], outputView: 'front', styling });
+
+  it('allows a catalogue backdrop on the outfit the person already wears', () => {
+    expect(preflight(plan({ background: 'studio' }), facts).ok).toBe(true);
+  });
+
+  it('allows a new setting, pose or added item', () => {
+    expect(preflight(plan({ background: 'change' }), facts).ok).toBe(true);
+    expect(preflight(plan({ pose: 'change' }), facts).ok).toBe(true);
+    expect(preflight(plan({ add: ['sunglasses'] }), facts).ok).toBe(true);
+  });
+
+  it('still asks for a garment when nothing about the photo changes', () => {
+    expect(preflight(plan({}), facts)).toMatchObject({ ok: false, question: expect.stringMatching(/garment/) });
+  });
+});

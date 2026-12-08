@@ -1,0 +1,761 @@
+/* Studio modules (Virtual Try-On, Background Change, Model Swap …).
+   The photos are the page: input tiles + result tile in one row, settings and Generate underneath. */
+
+.st {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  width: 100%;
+  max-width: 76rem;
+  margin: 0 auto;
+}
+
+/* ---------- header ---------- */
+.st-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.st-head h1 {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: var(--ds-text-xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.st-head p {
+  margin: 0.25rem 0 0;
+  max-width: 62ch;
+  font-size: var(--ds-text-sm);
+  color: var(--ds-ink-2);
+}
+
+/* ---------- stage: [input] + [input] -> [result] ---------- */
+.st-stage {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  /* one tile is ~22rem at most, so a single-input module does not blow up to full width */
+  max-width: calc((var(--inputs, 2) + 1) * 22rem + (var(--inputs, 2)) * 2.75rem);
+}
+.st-slot {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.st-result-wrap {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.st-slot-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.st-slot-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.st-slot-label small {
+  font-weight: 500;
+  color: var(--ds-ink-3);
+}
+.st-step {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.45rem;
+  height: 1.45rem;
+  border: 1px solid var(--ds-line-strong);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ds-ink-2);
+  transition: background-color var(--ds-dur) var(--ds-ease), color var(--ds-dur) var(--ds-ease), border-color var(--ds-dur) var(--ds-ease);
+}
+.st-step svg {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+.st-step[data-done] {
+  border-color: transparent;
+  background: var(--ds-ok-soft);
+  color: var(--ds-ok);
+}
+.st-tips-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: auto;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ds-ink-2);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--ds-dur) var(--ds-ease), color var(--ds-dur) var(--ds-ease);
+}
+.st-tips-btn svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+.st-tips-btn:hover,
+.st-tips-btn[aria-expanded='true'],
+.st-tips-btn[aria-pressed='true'] {
+  background: var(--ds-wash-2);
+  color: var(--ds-ink);
+}
+.st-tips-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--ds-focus);
+}
+
+/* the tile */
+.st-drop {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border: 1.5px dashed var(--ds-line-strong);
+  background:
+    radial-gradient(circle at 1px 1px, rgb(var(--ds-ink-rgb) / 0.07) 1px, transparent 0) 0 0 / 18px 18px,
+    var(--ds-glass-2);
+  transition:
+    border-color var(--ds-dur) var(--ds-ease),
+    background-color var(--ds-dur) var(--ds-ease),
+    transform var(--ds-dur) var(--ds-spring),
+    box-shadow var(--ds-dur) var(--ds-ease);
+}
+.st-drop:hover {
+  border-color: var(--ds-ink-3);
+}
+.st-drop:focus-within {
+  border-color: var(--ds-ink);
+}
+.st-drop[data-over] {
+  border-color: var(--ds-ink);
+  background-color: var(--ds-wash-2);
+  transform: scale(1.015);
+}
+.st-slot[data-filled] .st-drop,
+.st-result[data-phase='done'] .st-drop,
+.st-result[data-phase='running'] .st-drop {
+  border-style: solid;
+  border-color: var(--ds-line);
+  background: var(--ds-wash);
+  box-shadow: var(--ds-shadow-sm);
+}
+.st-drop-empty,
+.st-out-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 1rem;
+  border: 0;
+  background: none;
+  color: var(--ds-ink-2);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: center;
+}
+.st-drop-empty {
+  cursor: pointer;
+}
+.st-drop-empty:focus-visible {
+  outline: none;
+  box-shadow: inset var(--ds-focus);
+}
+.st-drop-empty b,
+.st-out-empty b {
+  margin-top: 0.4rem;
+  font-size: 0.92rem;
+  color: var(--ds-ink);
+}
+.st-drop-empty small {
+  margin-top: 0.35rem;
+  color: var(--ds-ink-3);
+}
+.st-drop-icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  background: var(--ds-ink);
+  color: var(--ds-on-ink);
+  box-shadow: var(--ds-shadow-sm);
+  transition: transform var(--ds-dur-slow) var(--ds-spring);
+}
+.st-drop-icon svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.st-drop:hover .st-drop-icon,
+.st-drop[data-over] .st-drop-icon {
+  transform: translateY(-3px) scale(1.06);
+}
+.st-drop-img,
+.st-out-img img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: st-in var(--ds-dur-slow) var(--ds-ease) both;
+}
+/* photo actions */
+.st-drop-bar {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  gap: 0.3rem;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity var(--ds-dur) var(--ds-ease), transform var(--ds-dur) var(--ds-ease);
+}
+.st-drop:hover .st-drop-bar,
+.st-drop:focus-within .st-drop-bar {
+  opacity: 1;
+  transform: none;
+}
+.st-drop-bar button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--ds-glass-border);
+  background: var(--ds-glass-3);
+  color: var(--ds-ink);
+  box-shadow: var(--ds-shadow-sm);
+  cursor: pointer;
+  transition: background-color var(--ds-dur) var(--ds-ease);
+}
+.st-drop-bar button:hover {
+  background: var(--ds-white);
+}
+.st-drop-bar button:focus-visible {
+  outline: none;
+  box-shadow: var(--ds-focus);
+}
+.st-drop-bar button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.st-drop-bar svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.st-drop-note {
+  position: absolute;
+  left: 0.5rem;
+  bottom: 0.5rem;
+  max-width: calc(100% - 1rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--ds-glass-border);
+  background: var(--ds-glass-3);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ds-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-drop-note[data-tone='warn'] {
+  color: var(--ds-warn);
+  background: var(--ds-warn-soft);
+  border-color: transparent;
+}
+.st-drop-note svg {
+  width: 0.8rem;
+  height: 0.8rem;
+  flex: none;
+}
+.st-drop-busy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--ds-overlay);
+  color: var(--ds-on-ink);
+}
+
+/* tips */
+.st-tips {
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--ds-line);
+  background: var(--ds-glass-2);
+  font-size: 0.78rem;
+}
+.st-tips p {
+  margin: 0 0 0.4rem;
+  font-weight: 700;
+}
+.st-tips ul {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.st-tips li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  color: var(--ds-ink-2);
+}
+.st-tips svg {
+  flex: none;
+  width: 0.85rem;
+  height: 0.85rem;
+  margin-top: 0.1rem;
+}
+.st-tips li[data-tone='ok'] svg {
+  color: var(--ds-ok);
+}
+.st-tips li[data-tone='danger'] svg {
+  color: var(--ds-danger);
+}
+
+/* + and -> between tiles: stretch with the row and centre on the tile (below the slot heading) */
+.st-join {
+  display: flex;
+  flex: none;
+  align-self: stretch;
+  align-items: center;
+  padding-top: 2.6rem;
+  color: var(--ds-ink-3);
+}
+.st-join svg {
+  width: 2rem;
+  height: 2rem;
+  padding: 0.45rem;
+  border: 1px solid var(--ds-line);
+  background: var(--ds-glass-2);
+}
+.st-join--to svg {
+  border-color: var(--ds-ink);
+  background: var(--ds-ink);
+  color: var(--ds-on-ink);
+}
+
+/* ---------- result tile ---------- */
+.st-out-img {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.st-out-img:focus-visible {
+  outline: none;
+  box-shadow: inset var(--ds-focus);
+}
+.st-out .cmp {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+  height: 100%;
+}
+.st-result[data-phase='error'] .st-drop {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--ds-danger) 35%, transparent);
+  background: color-mix(in srgb, var(--ds-danger-soft) 60%, var(--ds-glass-2));
+}
+.st-out-hint {
+  max-width: 32ch;
+  margin-top: 0.4rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px dashed var(--ds-line-strong);
+  color: var(--ds-ink-2);
+  font-size: 0.72rem;
+  line-height: 1.45;
+  text-align: left;
+}
+.st-out-error .st-drop-icon {
+  background: var(--ds-danger-soft);
+  color: var(--ds-danger);
+  box-shadow: none;
+}
+.st-out-error > span:not(.st-drop-icon) {
+  max-width: 28ch;
+}
+.st-out-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+.st-out-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  animation: st-in var(--ds-dur-slow) var(--ds-ease) both;
+}
+/* running: the input photo, dimmed, with a scan line and the live status */
+.st-run {
+  position: absolute;
+  inset: 0;
+}
+.st-run-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.45;
+  filter: grayscale(1) blur(1px);
+}
+.st-run-scan {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.st-run-scan::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 30%;
+  background: linear-gradient(180deg, transparent, rgb(var(--ds-ink-rgb) / 0.1) 80%, rgb(var(--ds-ink-rgb) / 0.6) 99%, transparent);
+  animation: st-scan 2.6s var(--ds-ease) infinite;
+}
+.st-run-info {
+  position: absolute;
+  left: 0.6rem;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--ds-glass-border);
+  background: var(--ds-glass-3);
+  box-shadow: var(--ds-shadow-sm);
+  backdrop-filter: var(--ds-blur);
+  -webkit-backdrop-filter: var(--ds-blur);
+  font-size: 0.82rem;
+}
+.st-run-info b {
+  flex: 1;
+  min-width: 0;
+}
+.st-run-info > span {
+  font-variant-numeric: tabular-nums;
+  color: var(--ds-ink-2);
+}
+
+/* ---------- settings + generate ---------- */
+.st-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem 1.1rem;
+}
+.st-opts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 0.9rem 1.2rem;
+}
+.st-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.st-opt--wide {
+  grid-column: 1 / -1;
+}
+.st-opt[aria-disabled] {
+  opacity: 0.55;
+  pointer-events: none;
+}
+.st-opt-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ds-ink);
+}
+.st-choices {
+  /* a fieldset will not shrink below its content by default, which pushed the panel off screen */
+  min-width: 0;
+  min-inline-size: 0;
+  display: flex;
+  gap: 0.4rem;
+  flex-flow: row wrap;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.st-choices legend {
+  width: 100%;
+  margin-bottom: 0.4rem;
+  padding: 0;
+}
+.st-choice {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  white-space: normal;
+  align-items: center;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--ds-line);
+  background: var(--ds-glass-2);
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: border-color var(--ds-dur) var(--ds-ease), background-color var(--ds-dur) var(--ds-ease);
+}
+.st-choice:hover {
+  border-color: var(--ds-line-strong);
+}
+.st-choice[data-on] {
+  border-color: var(--ds-ink);
+  background: var(--ds-wash-2);
+  font-weight: 650;
+}
+.st-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.st-choice:focus-within {
+  box-shadow: var(--ds-focus);
+}
+.st-choices:disabled {
+  opacity: 0.55;
+}
+
+.st-go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--ds-line);
+}
+.st-opts:empty + .st-go,
+.st-panel > .st-go:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.st-ready {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.st-ready li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--ds-line);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ds-ink-3);
+  transition: color var(--ds-dur) var(--ds-ease), background-color var(--ds-dur) var(--ds-ease), border-color var(--ds-dur) var(--ds-ease);
+}
+.st-ready li::before {
+  content: '○';
+}
+.st-ready li[data-done] {
+  border-color: transparent;
+  background: var(--ds-ok-soft);
+  color: var(--ds-ok);
+}
+.st-ready li[data-done]::before {
+  content: '✓';
+}
+.st-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.st-cost svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  color: var(--ds-ink-2);
+}
+.st-cost small {
+  color: var(--ds-ink-2);
+  font-size: 0.8rem;
+}
+.st-go-btn {
+  min-width: 9.5rem;
+  height: var(--ds-control-h-lg);
+}
+
+/* ---------- session history ---------- */
+.st-history h2 {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ds-ink-2);
+}
+.st-history ul {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0 0 0.3rem;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+.st-history button {
+  display: block;
+  width: 4.5rem;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--ds-line);
+  background: var(--ds-wash);
+  cursor: pointer;
+  transition: border-color var(--ds-dur) var(--ds-ease), transform var(--ds-dur) var(--ds-spring);
+}
+.st-history button:hover {
+  transform: translateY(-2px);
+}
+.st-history button[data-on] {
+  border-color: var(--ds-ink);
+  box-shadow: 0 0 0 1px var(--ds-ink);
+}
+.st-history img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* consent dialog */
+.st-consent {
+  margin: 0 0 1rem;
+  font-size: 0.88rem;
+  color: var(--ds-ink-2);
+}
+.st-consent-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.st-spin {
+  animation: st-spin 0.8s linear infinite;
+}
+@keyframes st-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes st-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+@keyframes st-scan {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(340%);
+  }
+}
+
+/* ---------- tablet / phone: inputs side by side, result full width below ---------- */
+@media (max-width: 900px) {
+  .st-stage {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem 0.7rem;
+    max-width: none;
+  }
+  .st-join {
+    display: none;
+  }
+  /* two inputs: result gets its own row */
+  .st-stage[data-inputs='2'] .st-result-wrap,
+  .st-stage[data-inputs='3'] .st-result-wrap {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: min(100%, 26rem);
+  }
+  /* Generate stays reachable at the bottom of the screen */
+  .st-go {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin: 0 -1.1rem -1rem;
+    padding: 0.75rem 1.1rem calc(0.75rem + env(safe-area-inset-bottom));
+    background: var(--ds-glass-3);
+    backdrop-filter: var(--ds-blur);
+    -webkit-backdrop-filter: var(--ds-blur);
+  }
+  .st-go-btn {
+    flex: 1;
+  }
+}
+@media (max-width: 420px) {
+  .st-stage[data-inputs='1'] {
+    grid-template-columns: 1fr;
+  }
+  .st-slot-head {
+    font-size: 0.8rem;
+  }
+  .st-ready {
+    flex-basis: 100%;
+  }
+}
+/* phones in landscape: shorter tiles */
+@media (max-height: 520px) and (orientation: landscape) {
+  .st-drop {
+    aspect-ratio: 4 / 3;
+  }
+}
+/* touch: photo actions always visible, no hover lifts */
+@media (hover: none) {
+  .st-drop-bar {
+    opacity: 1;
+    transform: none;
+  }
+  .st-drop[data-over],
+  .st-history button:hover,
+  .st-drop:hover .st-drop-icon {
+    transform: none;
+  }
+}
+@media (pointer: coarse) {
+  .st-drop-bar button {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-drop-img,
+  .st-out-img img,
+  .st-out-bar,
+  .st-run-scan::before {
+    animation: none;
+  }
+}

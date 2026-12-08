@@ -7,9 +7,11 @@ import {
 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover.jsx';
 import { Input } from '@/components/ui/input.jsx';
-import { IconButton } from '@/components/kit';
+import { Avatar, IconButton } from '@/components/kit';
 import AiAvatar from '@/components/brand/AiAvatar.jsx';
 import { useAiMood } from '@/hooks/useAiMood.js';
+import { useElapsed } from '@/hooks/useElapsed.js';
+import { CONSENT_TEXT, readConsent, writeConsent } from '@/lib/photoConsent.js';
 import { notify } from '@/lib/notify.js';
 import { formatDay } from '@/lib/format.js';
 import { BOT_NAME } from '@/lib/bot.js';
@@ -21,9 +23,11 @@ import { prepareFile } from '@/lib/imageIntake.js';
 import { shrinkDataURI } from '@/lib/imageShrink.js';
 import { backendEnhanceRequest as enhanceRequest, backendAnalyzePhoto } from '@/api/backend.js';
 import { friendlyError } from '@/lib/messages.js';
-import { useAuth } from '@/auth/context/AuthContext.jsx';
 import ResultBubble from '@/features/gallery/ResultCard.jsx';
+import { useAuth } from '@/auth/context/AuthContext.jsx';
 import { useChat } from './ChatProvider.jsx';
+import CatalogListing from './CatalogListing.jsx';
+import CapabilityList from './CapabilityList.jsx';
 import { uid } from './chatReducer.js';
 
 const MAX_PHOTOS = 8;
@@ -52,17 +56,6 @@ function suggestFor(input, pending, lastResult, onlyWelcome) {
   const words = input.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
   const typed = words.length ? [...RESULT_SUGGESTIONS, ...WELCOME_SUGGESTIONS, ...MORE_SUGGESTIONS].filter((s) => words.some((w) => s.toLowerCase().includes(w))) : [];
   return [...new Set([...typed, ...base])].slice(0, 5);
-}
-
-/** Seconds since `startedAt`, ticking while a job runs. */
-function useElapsed(startedAt) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!startedAt) return;
-    const t = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(t);
-  }, [startedAt]);
-  return startedAt ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
 }
 
 /** Short tags for a photo's analysis, shown in the preview. */
@@ -101,23 +94,7 @@ function tagsOf(meta) {
   return [meta.role, meta.type, meta.color].filter(Boolean);
 }
 
-// Photo consent is remembered per browser, so people are asked once before their first upload.
-const CONSENT_COOKIE = 'fr_photo_consent';
-function readConsent() {
-  try {
-    return document.cookie.split('; ').some((c) => c === `${CONSENT_COOKIE}=1`);
-  } catch {
-    return false; // cookies blocked: ask again next time
-  }
-}
-function writeConsent() {
-  try {
-    const secure = location.protocol === 'https:' ? '; Secure' : '';
-    document.cookie = `${CONSENT_COOKIE}=1; Max-Age=31536000; Path=/; SameSite=Lax${secure}`;
-  } catch {
-    /* cookies blocked: the consent is only kept for this visit */
-  }
-}
+
 
 // Quick-start cards for an empty chat. Each one either fills the composer or opens an existing page.
 const QUICK_ACTIONS = [
@@ -341,6 +318,10 @@ export default function ChatStudio({ onNavigate }) {
               key={m.id}
               m={m}
               busy={busy}
+              onPick={(text) => {
+                setInput(text);
+                taRef.current?.focus();
+              }}
               onOpen={(images, index) => setLightbox({ images, index })}
               onTool={(tool, src, opts) => runTool(active.id, { tool, src, ...opts })}
               onRegenerate={() => regenerate(active.id, m.id)}
@@ -429,7 +410,7 @@ export default function ChatStudio({ onNavigate }) {
             <section className="consent" aria-labelledby="consent-title">
               <p id="consent-title"><b>Before you add photos</b></p>
               <p>
-                Photos you add are sent to our AI providers to make your look. Only add photos you have the right to use, and only of people who have agreed to this.
+                {CONSENT_TEXT}
               </p>
               <div className="consent-actions">
                 <button type="button" className="consent-no" onClick={() => { waitingFiles.current = null; setAskConsent(false); }}>Not now</button>
@@ -681,18 +662,49 @@ function SessionMenu({ state, run, onSelect, onDelete }) {
   );
 }
 
-function Message({ m, busy, onOpen, onTool, onRegenerate, onAttach, onResend, onFix, onFeedback, onRegenerateWith }) {
+function TypewriterText({ text, animate }) {
+  const reduced =
+    !animate ||
+    import.meta.env?.MODE === 'test' ||
+    (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  const [shown, setShown] = useState(() => (reduced ? text : ''));
+
+  useEffect(() => {
+    if (reduced || !text) {
+      setShown(text || '');
+      return undefined;
+    }
+    let idx = 0;
+    setShown('');
+    const id = setInterval(() => {
+      idx = Math.min(text.length, idx + 2);
+      setShown(text.slice(0, idx));
+      if (idx >= text.length) clearInterval(id);
+    }, 18);
+    return () => clearInterval(id);
+  }, [text, reduced]);
+
+  return <p>{shown}</p>;
+}
+
+function Message({ m, busy, onPick, onOpen, onTool, onRegenerate, onAttach, onResend, onFix, onFeedback, onRegenerateWith }) {
   if (m.role === 'user') return <UserMessage m={m} busy={busy} onOpen={onOpen} onResend={onResend} />;
 
   if (m.role === 'result') return <ResultBubble m={m} onOpen={onOpen} onTool={onTool} onRegenerate={onRegenerate} onAttach={onAttach} onFix={onFix} onFeedback={onFeedback} onRegenerateWith={onRegenerateWith} busy={busy} />;
 
+  const isFresh = typeof m.at === 'number' && Date.now() - m.at < 5000;
+
   return (
     <div className="msg bot">
       <AiAvatar className="avatar" still />
-      <div className="bubble">
-        <span className="sr-only">Assistant: </span>
-        <span className="bot-name">{BOT_NAME}</span>
-        <p>{m.text}</p>
+      <div className="msg-col">
+        <span className="msg-who" aria-hidden="true">{BOT_NAME}</span>
+        <div className="bubble">
+          <span className="sr-only">{BOT_NAME}: </span>
+          <TypewriterText text={m.text} animate={isFresh} />
+        </div>
+        {m.listing && <CatalogListing listing={m.listing} />}
+        {m.help && <CapabilityList onPick={busy ? undefined : onPick} />}
       </div>
     </div>
   );
@@ -704,7 +716,6 @@ function Message({ m, busy, onOpen, onTool, onRegenerate, onAttach, onResend, on
  */
 function UserMessage({ m, busy, onOpen, onResend }) {
   const { user } = useAuth();
-  const initial = (user?.name ?? '?').trim().charAt(0).toUpperCase();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(m.text);
   const editRef = useRef(null);
@@ -728,7 +739,7 @@ function UserMessage({ m, busy, onOpen, onResend }) {
 
   return (
     <div className={`msg user ${unfinished ? 'unfinished' : ''}`}>
-      <span className="avatar user-avatar" aria-hidden="true">{initial}</span>
+      <Avatar className="avatar user-avatar" name={user?.name || user?.username} />
       <div className="msg-col">
         <div className={`bubble ${editing ? 'editing' : ''}`} aria-describedby={unfinished ? issueId : undefined}>
           <span className="sr-only">You: </span>

@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useRoute } from '@/lib/router.js';
 // Chat state sits above the routes, so a running chat job continues while other pages are open.
 import { ChatProvider } from '@/features/chat/ChatProvider.jsx';
-import { LogOut, Menu, PanelLeft, Settings, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { Image as ImageIcon, LogOut, Menu, PanelLeft, PlusCircle, Repeat, Settings, ShieldCheck, Shirt, Sparkles, X } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery.js';
 import { useStoredState } from '@/hooks/useStoredState.js';
 import { Toaster } from '@/components/ui/sonner.jsx';
@@ -14,27 +14,49 @@ import { formatNumber } from '@/lib/format.js';
 import { ADMIN_API } from '@/api/endpoints.js';
 import PageLoader from '@/components/common/PageLoader.jsx';
 import { BRAND, BrandMark } from '@/components/brand/BrandMark.jsx';
+import { Avatar } from '@/components/kit';
+import CreditBadge from '@/components/common/CreditBadge.jsx';
 import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
+import CreditRequestModal from '@/components/common/CreditRequestModal.jsx';
 
 const ChatStudio = lazy(() => import('@/features/chat/ChatStudio.jsx'));
+const WorkflowStudio = lazy(() => import('@/features/studio/WorkflowStudio.jsx'));
 const AdminDashboard = lazy(() => import('@/features/admin/AdminDashboard.jsx'));
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage.jsx'));
 
-const PAGE_TITLES = { 'ai-studio': 'AI Studio', admin: 'Admin Panel', settings: 'Settings' };
+const PAGE_TITLES = {
+  'ai-studio': 'AI Studio',
+  vton: 'Virtual Try-On',
+  background: 'Background Change',
+  swap: 'Model & Look Swap',
+  admin: 'Admin Panel',
+  settings: 'Settings',
+};
 
-/* App = the shell (sidebar, credits, drawer) around AI Studio, Admin Dashboard and Settings. */
+const STUDIO_MODULES = ['vton', 'background', 'swap'];
+
+/* App = the shell (sidebar, credits, drawer) around AI Studio, FASHN modules, Admin Dashboard and Settings. */
 export default function App() {
   const { user, logout } = useAuth();
   const isAdmin = user?.role === 'admin';
-  const livePages = isAdmin ? ['ai-studio', 'admin', 'settings'] : ['ai-studio', 'settings'];
+  const livePages = isAdmin ? ['ai-studio', ...STUDIO_MODULES, 'admin', 'settings'] : ['ai-studio', ...STUDIO_MODULES, 'settings'];
   const navGroups = [
-    { g: 'AI', items: [{ id: 'ai-studio', label: 'AI Studio', hint: 'Chat with the styling assistant', icon: <Sparkles aria-hidden="true" /> }] },
+    {
+      g: 'AI',
+      items: [
+        { id: 'ai-studio', label: 'AI Studio', hint: 'Chat with the styling assistant', icon: <Sparkles aria-hidden="true" /> },
+        { id: 'vton', label: 'Virtual Try-On', hint: 'Fit any garment onto a model', icon: <Shirt aria-hidden="true" /> },
+        { id: 'background', label: 'Background Change', hint: 'Replace or remove photo backdrop', icon: <ImageIcon aria-hidden="true" /> },
+        { id: 'swap', label: 'Model & Look Swap', hint: 'Transfer outfits or swap models', icon: <Repeat aria-hidden="true" /> },
+      ],
+    },
     ...(isAdmin
-      ? [{ g: 'Admin', items: [{ id: 'admin', label: 'Admin Panel', hint: 'Manage clients & distribute credits', icon: <ShieldCheck aria-hidden="true" /> }] }]
+      ? [{ g: 'Admin', items: [{ id: 'admin', label: 'Admin Panel', hint: 'Manage clients, requests & credits', icon: <ShieldCheck aria-hidden="true" /> }] }]
       : []),
     { g: 'General', items: [{ id: 'settings', label: 'Settings', hint: 'Theme, motion and account', icon: <Settings aria-hidden="true" /> }] },
   ];
   const { active, navigate } = useRoute(livePages);
+  const [requestOpen, setRequestOpen] = useState(false);
 
   const notifyError = useCallback((err) => {
     const f = friendlyError(err);
@@ -81,7 +103,7 @@ export default function App() {
     const poll = () =>
       fetch(`${ADMIN_API}?action=summary`, { credentials: 'same-origin' })
         .then((r) => (r.ok ? r.json() : null))
-        .then((d) => alive && d && setPendingCount(d.pendingClients ?? 0))
+        .then((d) => alive && d && setPendingCount((d.pendingClients ?? 0) + (d.pendingRequests ?? 0)))
         .catch(() => {});
     poll();
     const id = setInterval(poll, 120000);
@@ -110,9 +132,7 @@ export default function App() {
             <BrandMark />
           </span>
           <span className="topbar-mobile-title">{BRAND.name}</span>
-          <button type="button" className="credit-chip" onClick={refreshCredits} disabled={creditsLoading} aria-label={`${credits?.total ?? 'Unknown'} credits. Refresh balance`} title="Credits left. Tap to refresh">
-            <b>{creditsLoading ? '…' : (credits?.total != null ? formatNumber(credits.total) : 'n/a')}</b> <span>credits</span>
-          </button>
+          <CreditBadge className="credit-chip" credits={credits} loading={creditsLoading} onClick={refreshCredits} />
         </header>
       )}
 
@@ -137,7 +157,6 @@ export default function App() {
               </span>
               <div className="sb-brand-text">
                 <strong>{BRAND.name}</strong>
-                <small>{BRAND.tagline}</small>
               </div>
               <button
                 type="button"
@@ -189,32 +208,42 @@ export default function App() {
           <div className="sb-spacer" />
 
           {/* Credits + user at the bottom of the sidebar */}
-          {(
-            <div className="sb-footer">
-              <div className="sb-account">
-                <span className="sb-avatar" aria-hidden="true">{(user?.name ?? '?').trim().charAt(0).toUpperCase()}</span>
-                <div className="sb-account-text">
-                  <strong>{user?.name}</strong>
+          <div className="sb-footer">
+            <div className="sb-account">
+              <Avatar className="sb-avatar" name={user?.name || user?.username} />
+              <div className="sb-account-text">
+                <strong>{user?.name}</strong>
+                <CreditBadge
+                  className="sb-credits"
+                  credits={credits}
+                  loading={creditsLoading}
+                  onClick={refreshCredits}
+                  title={credits?.unlimited
+                      ? `Unlimited admin access${credits?.upstreamPool?.total != null ? ` · FASHN API pool: ${formatNumber(credits.upstreamPool.total)}` : ''}`
+                      : credits?.subscription != null
+                        ? `Subscription ${credits.subscription} · On-demand ${credits.onDemand ?? '-'}. Click to refresh.`
+                        : 'Click to refresh'}
+                />
+                {!isAdmin && !credits?.unlimited && (
                   <button
                     type="button"
-                    className="sb-credits"
-                    onClick={refreshCredits}
-                    disabled={creditsLoading}
-                    title={
-                      credits?.subscription != null
-                        ? `Subscription ${credits.subscription} · On-demand ${credits.onDemand ?? '-'}. Click to refresh.`
-                        : 'Click to refresh'
-                    }
+                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                    onClick={() => setRequestOpen(true)}
                   >
-                    <b>{creditsLoading ? '…' : (credits?.total != null ? formatNumber(credits.total) : 'n/a')}</b> <span className="sb-credit-word">credits</span>
+                    <PlusCircle className="size-3" aria-hidden="true" />
+                    <span>
+                      {credits?.pendingRequest
+                        ? `Requested +${credits.pendingRequest.requested_amount}`
+                        : 'Request credits'}
+                    </span>
                   </button>
-                </div>
-                <button type="button" className="sb-signout" onClick={logout} aria-label="Sign out" data-tip="Sign out">
-                  <LogOut aria-hidden="true" />
-                </button>
+                )}
               </div>
+              <button type="button" className="sb-signout" onClick={logout} aria-label="Sign out" data-tip="Sign out">
+                <LogOut aria-hidden="true" />
+              </button>
             </div>
-          )}
+          </div>
         </nav>
         {isMobile && drawerOpen && <div className="nav-backdrop" onClick={() => setDrawerOpen(false)} aria-hidden="true" />}
 
@@ -226,6 +255,13 @@ export default function App() {
                 <AdminDashboard onCreditsChanged={refreshCredits} onPendingChange={setPendingCount} />
               ) : active === 'settings' ? (
                 <SettingsPage credits={credits} />
+              ) : STUDIO_MODULES.includes(active) ? (
+                <WorkflowStudio
+                  workflowId={active}
+                  credits={credits}
+                  onJobSettled={refreshCredits}
+                  onRequestCredits={() => setRequestOpen(true)}
+                />
               ) : (
                 <ChatStudio onNavigate={go} />
               )}
@@ -234,6 +270,12 @@ export default function App() {
           </ErrorBoundary>
         </main>
       </div>
+      <CreditRequestModal
+        open={requestOpen}
+        onClose={() => setRequestOpen(false)}
+        onSubmitted={refreshCredits}
+        pendingRequest={credits?.pendingRequest}
+      />
     </div>
     </ChatProvider>
   );
