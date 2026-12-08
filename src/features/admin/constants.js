@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, MessageSquare, RotateCcw, Sparkles } from 'lucide-react';
 
 export const STATUS_ORDER = { pending: 0, active: 1, suspended: 2 };
 export const STATUS_LABEL = { active: 'Active', pending: 'Pending', suspended: 'Suspended' };
@@ -15,6 +15,7 @@ export const TX_META = {
   generation: { icon: Sparkles, label: 'Generation' },
   refund: { icon: RotateCcw, label: 'Refund', tone: 'warn' },
   adjustment: { icon: ArrowDownRight, label: 'Adjustment', tone: 'danger' },
+  usage: { icon: MessageSquare, label: 'AI usage' },
 };
 
 export const EMPTY_CLIENT = { name: '', email: '', username: '', password: '', credits: '50' };

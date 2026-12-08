@@ -196,3 +196,19 @@ npm audit          # 0 vulnerabilities at the time of writing
 
 - Name: `BRAND.name` = "Daevora" (app and assistant share the name).
 - `index.html`: description, keywords, Open Graph and X cards with `/og-image.jpg` (1200×630), theme colours for light and dark, web manifest, JSON-LD. `public/robots.txt` allows the site and blocks `/api/`.
+
+## Token billing (chat uses credits)
+
+- Every OpenAI call is billed as credits (chat turns, catalogue listings, the prompt helper, photo analysis and the quality check): `TOKENS_PER_CREDIT` tokens (env, default 20,000) = 1 credit.
+- `charge_client_token_usage` (migration 004) does it atomically: tokens below a full credit carry over in `profiles.tokens_unbilled`, admins are never charged, the balance never goes below 0, and each charge is a `usage` row in the ledger ("AI usage" in the admin activity feed).
+- Admin Activity tab (`ActivityFeed.jsx`): search (user, description, job id; words combine), type filter with counts, in/out totals for what is shown, grouped by day under sticky headers, in its own smooth scroll area with a back-to-top button. Clicking a username filters to that client. The admin API returns the latest 500 entries.
+- `chargeClientTokenUsage()` in `backend/handlers/credits.js` sums all calls of one request and bills once, also when the request fails half-way. `bill: false` (count only) is available but no endpoint uses it. Before 004 is applied it only counts tokens, as before.
+- The chat turn response carries `billing: { tokens, charged, balance }`; the chat refreshes the credit badge when `charged > 0`.
+
+## Image jobs settle to their real cost
+
+- An image job is charged an estimate when it starts (`computeAgentCost` / `computeTryonCost`). The job id and that charge go into `fashn_jobs` (migration 005, `registerFashnJob` in `backend/fashnJobs.js`).
+- On every status poll the render proxy checks the job belongs to the caller (another user's job gets a 404). When the job is finished, it settles once: the real cost comes from the `x-fashn-credits-used` header or the body's `credits_used`. A failed or canceled job costs 0.
+- `settle_fashn_job` charges the difference when the job cost more (never below a 0 balance; the rest is written off) and refunds it when the job cost less or failed. Admins are never charged.
+- A completed job that reports no cost keeps the estimate, and so does a job nobody polls to the end (the tab was closed). Before 005 is applied, jobs keep the estimate as before.
+- Dev (`vite.config.js` `devApi`), Express (`backend/server.js`) and Vercel (`api/render.js`) all use the same logic, so local runs charge and settle like production.

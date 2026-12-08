@@ -5,6 +5,7 @@ import { jobStore, logRequest } from '../metrics.js';
 import { requireActiveUser } from '../guard.js';
 import { computeAgentCost, deductClientCredits, refundClientCredits } from './credits.js';
 import { agentJobInput } from '../validate.js';
+import { registerFashnJob } from '../fashnJobs.js';
 
 const MAX_BODY = 20 * 1024 * 1024; // up to 6 base64 photos
 
@@ -73,6 +74,8 @@ export async function agentJobHandler(req, res) {
       return send(res, 502, { error: { name: 'NoJobId', message: 'FASHN did not return a job id.' } });
     }
 
+    // The estimate is settled to the real cost when the client's status poll sees the job finish.
+    await registerFashnJob(String(data.id), session.id, cost, 'v1/agent/images/run');
     jobStore.start(data.id, 'v1/agent/images/run', tStart);
     logRequest({ endpoint: 'v1/agent/images/run', method: 'POST', status: upstream.status, duration });
 

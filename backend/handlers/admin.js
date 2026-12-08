@@ -101,7 +101,7 @@ async function handleGet(req, res, db) {
       .from('credit_transactions')
       .select('id, user_id, amount, balance_after, type, description, job_id, created_at')
       .order('created_at', { ascending: false })
-      .limit(100),
+      .limit(500), // the activity tab scrolls and searches these on the client
     db
       .from('credit_requests')
       .select('id, user_id, requested_amount, note, status, created_at, reviewed_at')

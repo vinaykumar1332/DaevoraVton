@@ -99,7 +99,7 @@ export async function photoAnalyzeHandler(req, res) {
     if (!upstream.ok) {
       return send(res, upstream.status, { error: { name: upstreamCode(upstream.status), message: 'Analysis failed. Try again.' } });
     }
-    recordClientTokenUsage(session.id, data?.usage);
+    recordClientTokenUsage(session.id, data?.usage, { description: 'Photo analysis' });
 
     let analysis = {};
     try {

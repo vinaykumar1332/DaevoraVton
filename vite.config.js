@@ -2,8 +2,8 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
-import { loginHandler, signupHandler, sessionHandler, logoutHandler, validateSessionFromReq, send, authConfigured } from './api/_auth.js';
-import { FASHN_ALLOW } from './api/_proxy.js';
+import { loginHandler, signupHandler, sessionHandler, logoutHandler, authConfigured } from './api/_auth.js';
+import { FASHN_ALLOW, makeProxy } from './api/_proxy.js';
 import { chatTurnHandler, chatEnhanceHandler } from './backend/handlers/chat.js';
 import { agentJobHandler } from './backend/handlers/job.js';
 import { photoAnalyzeHandler } from './backend/handlers/photo.js';
@@ -12,11 +12,11 @@ import { creditsHandler } from './backend/handlers/credits.js';
 import { adminHandler } from './backend/handlers/admin.js';
 
 /**
- * Dev/preview version of the Vercel functions: serves /api/login|session|logout and refuses
- * render-service calls without a session, so local behaves like production.
+ * Dev/preview version of the Vercel functions: serves the API handlers, and sends /api/render through the
+ * same proxy as production (session check, allow-list, credit charge, settlement to the real job cost).
  */
 function devApi() {
-  const allowed = { '/api/render/': FASHN_ALLOW };
+  const renderProxy = makeProxy({ origin: 'https://api.fashn.ai', keyName: 'FASHN_API_KEY', allow: FASHN_ALLOW });
   const handle = async (req, res, next) => {
     const [url] = req.url.split('?');
     if (url === '/api/login') return loginHandler(req, res);
@@ -30,14 +30,10 @@ function devApi() {
     if (url === '/api/job/agent') return agentJobHandler(req, res);
     if (url === '/api/photo/analyze') return photoAnalyzeHandler(req, res);
     if (url === '/api/quality/score') return scoreLookHandler(req, res);
-    const prefix = Object.keys(allowed).find((p) => url.startsWith(p));
-    if (!prefix) return next();
-    if (!(await validateSessionFromReq(req))) {
-      return send(res, 401, { error: { name: 'SessionExpired', message: 'Please sign in again.' } }, { 'X-Session-Expired': '1' });
-    }
-    const sub = url.slice(prefix.length);
-    if (!allowed[prefix].some((a) => a.method === req.method && a.re.test(sub))) {
-      return send(res, 403, { error: { name: 'Forbidden', message: 'This endpoint is not available.' } });
+    if (url.startsWith('/api/render/')) {
+      const query = Object.fromEntries(new URLSearchParams(req.url.split('?')[1] ?? ''));
+      req.query = { ...query, path: url.slice('/api/render/'.length) };
+      return renderProxy(req, res);
     }
     next();
   };
@@ -78,13 +74,7 @@ export default defineConfig(({ mode }) => {
         '/api': { target: backendOrigin, changeOrigin: false },
       }
     : {
-        '/api/render': {
-          target: 'https://api.fashn.ai',
-          changeOrigin: true,
-          secure: true,
-          rewrite: (path) => path.replace(/^\/api\/render/, ''),
-          headers: { Authorization: `Bearer ${env.FASHN_API_KEY ?? ''}` },
-        },
+        // /api/render is served by devApi() through the production proxy, so no dev proxy holds the key.
         // Result images live on FASHN's CDN, which does not allow direct browser downloads (CORS).
         // These routes serve them from this app's own address so the app can save them.
         '/cdn': {
