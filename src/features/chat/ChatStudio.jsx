@@ -26,6 +26,8 @@ import { friendlyError } from '@/lib/messages.js';
 import ResultBubble from '@/features/gallery/ResultCard.jsx';
 import { useAuth } from '@/auth/context/AuthContext.jsx';
 import { useChat } from './ChatProvider.jsx';
+import CatalogListing from './CatalogListing.jsx';
+import CapabilityList from './CapabilityList.jsx';
 import { uid } from './chatReducer.js';
 
 const MAX_PHOTOS = 8;
@@ -316,6 +318,10 @@ export default function ChatStudio({ onNavigate }) {
               key={m.id}
               m={m}
               busy={busy}
+              onPick={(text) => {
+                setInput(text);
+                taRef.current?.focus();
+              }}
               onOpen={(images, index) => setLightbox({ images, index })}
               onTool={(tool, src, opts) => runTool(active.id, { tool, src, ...opts })}
               onRegenerate={() => regenerate(active.id, m.id)}
@@ -681,7 +687,7 @@ function TypewriterText({ text, animate }) {
   return <p>{shown}</p>;
 }
 
-function Message({ m, busy, onOpen, onTool, onRegenerate, onAttach, onResend, onFix, onFeedback, onRegenerateWith }) {
+function Message({ m, busy, onPick, onOpen, onTool, onRegenerate, onAttach, onResend, onFix, onFeedback, onRegenerateWith }) {
   if (m.role === 'user') return <UserMessage m={m} busy={busy} onOpen={onOpen} onResend={onResend} />;
 
   if (m.role === 'result') return <ResultBubble m={m} onOpen={onOpen} onTool={onTool} onRegenerate={onRegenerate} onAttach={onAttach} onFix={onFix} onFeedback={onFeedback} onRegenerateWith={onRegenerateWith} busy={busy} />;
@@ -697,6 +703,8 @@ function Message({ m, busy, onOpen, onTool, onRegenerate, onAttach, onResend, on
           <span className="sr-only">{BOT_NAME}: </span>
           <TypewriterText text={m.text} animate={isFresh} />
         </div>
+        {m.listing && <CatalogListing listing={m.listing} />}
+        {m.help && <CapabilityList onPick={busy ? undefined : onPick} />}
       </div>
     </div>
   );

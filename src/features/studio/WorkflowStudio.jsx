@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Coins, Plus, ShieldCheck, Sparkles, Square } from 'lucide-react';
 import { findWorkflow } from '@/workflows/engines.js';
+import { CHAT_ENHANCE } from '@/api/endpoints.js';
 import { downloadImage } from '@/api/fashn.js';
 import { friendlyError } from '@/lib/messages.js';
 import { notify } from '@/lib/notify.js';
@@ -43,6 +44,7 @@ export default function WorkflowStudio({ workflowId, credits, onJobSettled, onRe
   const [history, setHistory] = useState([]);
   const [viewer, setViewer] = useState(null); // { images, index }
   const [askConsent, setAskConsent] = useState(false);
+  const [suggestingKey, setSuggestingKey] = useState(null);
   const abortRef = useRef(null);
   const consentRef = useRef(null);
   const resultRef = useRef(null);
@@ -113,6 +115,31 @@ export default function WorkflowStudio({ workflowId, credits, onJobSettled, onRe
       if (abortRef.current === ctrl) abortRef.current = null;
       setRun(null);
       onJobSettled?.();
+    }
+  }
+
+  async function suggestPrompt(fieldKey) {
+    if (suggestingKey || running) return;
+    setSuggestingKey(fieldKey);
+    try {
+      const photoCount = workflow.fields.filter((f) => f.type === 'image' && values[f.key]?.src).length;
+      const context = optionFields
+        .filter((f) => f.type !== 'text' && values[f.key])
+        .map((f) => `${f.label}: ${values[f.key]}`)
+        .join(', ');
+      const res = await fetch(CHAT_ENHANCE, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: values[fieldKey] || '', photoCount, module: workflow.label, context }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error?.message || data?.message || 'Could not generate prompt.');
+      if (data?.text) setField(fieldKey, data.text);
+    } catch (err) {
+      notify({ severity: 'error', summary: 'Prompt helper', detail: err.message });
+    } finally {
+      setSuggestingKey(null);
     }
   }
 
@@ -200,7 +227,15 @@ export default function WorkflowStudio({ workflowId, credits, onJobSettled, onRe
         {optionFields.length > 0 && (
           <div className="st-opts">
             {optionFields.map((f) => (
-              <OptionField key={f.key} field={f} value={values[f.key]} onChange={setField} disabled={running} />
+              <OptionField
+                key={f.key}
+                field={f}
+                value={values[f.key]}
+                onChange={setField}
+                onSuggest={f.type === 'text' ? suggestPrompt : undefined}
+                suggesting={suggestingKey === f.key}
+                disabled={running}
+              />
             ))}
           </div>
         )}

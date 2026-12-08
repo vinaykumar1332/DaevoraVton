@@ -41,6 +41,10 @@ Fields:
 - sleeve: "sleeveless" | "short" | "long" | "none" — only for garments worn or shown on a body
 - neckline: short description, e.g. "V-neck", "round", "halter" — only for garments
 - style: short description of the cut, e.g. "A-line maxi with side slit", "straight-leg jeans" — only for garments
+- fit: "tailored" | "fitted" | "relaxed" | "oversized" | "draped" — only if clear
+- occasion: e.g. "casual", "formal", "festive", "bridal", "streetwear", "office" — only if clear
+- lighting: e.g. "studio", "daylight", "warm indoor", "evening" — lighting in the photo
+- quality_issue: short note ONLY if the photo is blurry, too dark, or heavily cropped (omit if fine)
 - notes: one short sentence of anything important not captured above (optional)
 
 Reply with JSON only. Be concise. If uncertain, omit the field rather than guess.`;
@@ -81,11 +85,12 @@ export async function photoAnalyzeHandler(req, res) {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiKey}` },
       body: JSON.stringify({
         model: 'gpt-4o',
-        max_tokens: 450,
+        max_tokens: 500,
+        temperature: 0.2,
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: SYSTEM },
-          { role: 'user', content: [{ type: 'image_url', image_url: { url: src, detail: 'low' } }] },
+          { role: 'user', content: [{ type: 'image_url', image_url: { url: src, detail: 'auto' } }] },
         ],
       }),
     });

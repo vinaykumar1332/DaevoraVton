@@ -230,13 +230,19 @@ Reply with JSON only: {"areas": {"pose": int, "garment": int, "face": int, "colo
 
 ## 7. Prompt enhancer ("Improve" button)
 
-- **Endpoint:** `POST /api/chat/enhance` with `{ text, photoCount }`, returns `{ text }`. On failure the original text is returned.
-- **Model:** `gpt-4o`.
-- **System prompt (verbatim):**
+- **Endpoint:** `POST /api/chat/enhance` with `{ text, photoCount, module?, context? }`, returns `{ text }`. An empty answer returns the original text.
+- **Model:** `gpt-4o`, temperature 0.4.
+- **System prompt:** `ENHANCE_BASE` plus one guide from `ENHANCE_GUIDES` in `backend/agents/chat.js`. `enhanceTarget(module)` picks the guide:
 
-```
-You improve requests for a fashion try-on studio. Rewrite the request as one clear, specific instruction: name the garments, colours and fabrics that are mentioned, the framing, pose and background. Keep the user's intent. Do not add items they did not ask for. Keep it under 60 words. Reply with JSON only: {"text": string}.
-```
+| Target | Used by | Output |
+|---|---|---|
+| `chat` | chat "Improve" button (no module) | A clear first-person request in the user's language, max 60 words |
+| `vton` | Virtual Try-On "Styling note" | How it is worn and shot (tuck, fit, light), max 20 words |
+| `background` | Background Change "Background description" | A place as a noun phrase, inserted into "Replace only the background with ___", max 40 words |
+| `swap` | Model & Look Swap "Extra direction" | Framing, light and fidelity notes, max 25 words |
+
+- **Key rule:** the enhancer cannot see the photos, so it never invents colours, prints, fabrics, logos or looks. Only the chat agent (which sees the photos) describes garments.
+- The user's text is sent fenced in `"""` as data. `cleanEnhanced()` strips quotes and a repeated template lead-in ("Replace only the background with") so the text fits its sentence.
 
 ## 8. Security and limits
 
@@ -260,3 +266,14 @@ You improve requests for a fashion try-on studio. Rewrite the request as one cle
 - Should photo tags use higher detail, a second check, or a fixed set of shot types chosen by the user?
 - Would a check on the generated image (against the pose and garment tags, before it is shown) catch the failures in section 9.3 earlier?
 - Is one engine prompt the right design, or should garment, pose and background be separate steps?
+
+## 8. Catalogue listings (action "catalog")
+
+When the user asks for a catalogue, product listing, description, attributes, SEO or tags for a product photo, the chat agent returns `action: "catalog"` with `target_photo`. `chatTurn` then calls `writeListing()` in `backend/agents/catalog.js`:
+
+- **Input:** the product photo (high detail), the user's request (or their last typed request when they only sent the photo), and any colour/fabric notes already known.
+- **Output (strict JSON schema):** `title`, `short_description`, `description`, `category`, `highlights[]`, `attributes[{name,value}]`, `seo{meta_title, meta_description, slug, keywords[]}`, `tags[]`, `to_confirm[]`.
+- **Accuracy rule:** only what is visible. Brand only if readable; never sizes, dimensions, price or origin. Unsure facts go to `to_confirm`, shown as "Check before publishing".
+- **Cleanup:** `normalizeListing()` in `src/lib/listing.js` bounds lengths, drops "unknown" attributes and duplicates, and makes a safe slug.
+- **UI:** `src/features/chat/CatalogListing.jsx` shows it under the bot reply with tabs (Details, SEO with a search preview, Tags), per-field copy, "Copy all" (`formatListing`) and a CSV download (`listingToCsv`).
+- "Catalogue photo / shoot / image" still means an image: generate with `styling.background: "studio"`.

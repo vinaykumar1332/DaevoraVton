@@ -49,6 +49,7 @@ export function normalizeStyling(raw = {}) {
     fit: pick(raw?.fit, FIT),
     pose: pick(raw?.pose, POSE),
     model: pick(raw?.model, MODEL),
+    background: pick(raw?.background, ['studio', 'change']),
     add: cleanItems(raw?.add),
     remove: cleanItems(raw?.remove),
   };
@@ -66,7 +67,7 @@ const list = (nums) => (nums.length === 1 ? `image ${nums[0]}` : `images ${nums.
  * @returns {string} the full prompt sent to the image engine
  */
 export function buildPrompt({ prompt, notes = [], usePhotos = [], usePrevious = false, outputView = 'front', styling = {} }) {
-  const { tuck, sleeves, fit, pose, model, add, remove } = normalizeStyling(styling);
+  const { tuck, sleeves, fit, pose, model, background, add, remove } = normalizeStyling(styling);
   // session photo number -> engine image number
   const imageOf = (photo) => {
     const i = usePhotos.indexOf(photo);
@@ -176,7 +177,15 @@ export function buildPrompt({ prompt, notes = [], usePhotos = [], usePrevious = 
   if (add.length) rules.push(`Add ${add.join(', ')} to the look, worn or placed naturally on the person, at a realistic scale, with matching light and shadow.`);
   if (remove.length) rules.push(`Remove ${remove.join(', ')} from the image and rebuild the area naturally.`);
   if (models.length && garments.length) rules.push('Change only the garments listed in the request and the photos. Keep everything else the model wears exactly as in the model photo, and do not add any other garment.');
-  if (models.length && !of('background').length) rules.push('Keep the original background and lighting of the model photo.');
+  if (!of('background').length) {
+    if (background === 'studio') {
+      rules.push('Catalogue shot: replace the background with a plain light-grey seamless studio backdrop, soft even front lighting, a soft natural floor shadow and true-to-life garment colours. Keep the person and the outfit unchanged.');
+    } else if (background === 'change') {
+      rules.push('Replace the background with the setting described in the request, matching its light direction and colour on the person. Keep the person and the outfit unchanged.');
+    } else if (models.length) {
+      rules.push('Keep the original background and lighting of the model photo.');
+    }
+  }
 
   const keepIdentity = used.some((u) => u.role === 'model') && model !== 'change';
   return [String(prompt ?? '').trim(), rules.join(' '), keepIdentity ? HOUSE_RULES : HOUSE_RULES_NO_IDENTITY].filter(Boolean).join('\n\n').slice(0, 10000);

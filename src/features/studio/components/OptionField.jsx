@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { Loader2, Wand2 } from 'lucide-react';
 import { Segmented, TextField } from '@/components/kit';
 
 /** 'one-pieces' -> 'One-piece', '2k' -> '2K', 'balanced' -> 'Balanced'. Labels written by hand are kept. */
@@ -16,7 +17,7 @@ const isShort = (options) => options.length <= 5 && options.every((o) => prettyO
  * One workflow setting. Short option lists are one-click chips, long ones are a list of choices,
  * text is a text field. onChange(key, value) is shared by every field.
  */
-function OptionField({ field, value, onChange, disabled }) {
+function OptionField({ field, value, onChange, onSuggest, suggesting, disabled }) {
   if (field.type === 'text') {
     return (
       <TextField
@@ -27,6 +28,19 @@ function OptionField({ field, value, onChange, disabled }) {
         maxLength={300}
         disabled={disabled}
         onChange={(e) => onChange(field.key, e.target.value)}
+        trailing={
+          onSuggest && (
+            <button
+              type="button"
+              disabled={disabled || suggesting}
+              onClick={() => onSuggest(field.key)}
+              title={value?.trim() ? 'Improve prompt with AI' : 'Generate prompt with AI'}
+              aria-label={value?.trim() ? 'Improve prompt with AI' : 'Generate prompt with AI'}
+            >
+              {suggesting ? <Loader2 className="ui-spin" /> : <Wand2 />}
+            </button>
+          )
+        }
       />
     );
   }

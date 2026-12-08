@@ -274,7 +274,7 @@ export function ChatProvider({ children, onJobSettled }) {
       const history = chat.messages
         .filter((m) => m.text && !m.fromTool && !m.status && !unfinished.has(m.turnOf))
         .slice(-12)
-        .map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
+        .map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.listing ? `${m.text}\n(Catalogue listing written: ${m.listing.title})` : m.text }));
       const photos = [...chat.photos, ...attached];
       const lastResult = chat.lastResult;
 
@@ -328,6 +328,10 @@ export function ChatProvider({ children, onJobSettled }) {
           return executeTool(chatId, turn.action, src, { resolution: turn.resolution, download: /\b(download|save)\b/i.test(clean) }, signal);
         }
 
+        if (turn.action === 'help') return say(chatId, turn.reply, { turnOf: id, help: true });
+        if (turn.action === 'catalog' && turn.listing) {
+          return say(chatId, turn.reply, { turnOf: id, listing: turn.listing });
+        }
         reply(turn.reply);
         if (turn.action !== 'generate') return;
 
