@@ -37,8 +37,11 @@ function setup() {
 }
 
 const realFetch = global.fetch;
+// The sign-in screen is a lazy chunk; main.jsx starts loading it at startup, so the tests do too.
+beforeAll(() => import('@/auth/components/LoginPage.jsx'));
 afterEach(() => {
   global.fetch = realFetch;
+  localStorage.clear();
 });
 
 describe('login flow', () => {

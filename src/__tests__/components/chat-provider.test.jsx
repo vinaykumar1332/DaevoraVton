@@ -276,4 +276,33 @@ describe('AI Studio chat', () => {
     expect(chat().id).toBe(fresh);
     expect(api.state.order).toHaveLength(2);
   });
+
+  it('runs multi-angle product jobs in parallel and saves all angle images in one result', async () => {
+    await mount();
+    backendChatTurn.mockResolvedValueOnce({
+      ...BASE_TURN,
+      reply: 'Generating 3 angles now.',
+      use_photos: [1],
+      angles: ['front', 'side', 'back'],
+      angleJobs: [
+        { view: 'front', enginePrompt: 'Front angle' },
+        { view: 'side', enginePrompt: 'Side angle' },
+        { view: 'back', enginePrompt: 'Back angle' },
+      ],
+    });
+    extractAgentResults
+      .mockReturnValueOnce({ images: ['https://cdn/front.png'], creditsUsed: 1, tools: [] })
+      .mockReturnValueOnce({ images: ['https://cdn/side.png'], creditsUsed: 1, tools: [] })
+      .mockReturnValueOnce({ images: ['https://cdn/back.png'], creditsUsed: 1, tools: [] });
+
+    await act(() => api.send(chat().id, 'generate different angles', [{ id: 'p1', src: 'data:bag' }]));
+    expect(backendStartAgentJob).toHaveBeenCalledTimes(3);
+    expect(last()).toMatchObject({
+      role: 'result',
+      kind: 'angles',
+      images: ['https://cdn/front.png', 'https://cdn/side.png', 'https://cdn/back.png'],
+      angleLabels: ['front', 'side', 'back'],
+      credits: 3,
+    });
+  });
 });

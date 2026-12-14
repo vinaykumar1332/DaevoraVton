@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 import {
-  checkCredentials, createToken, verifyToken, sessionFromReq, loginHandler, logoutHandler, sessionHandler, resetRateLimit, COOKIE,
+  checkCredentials, createToken, verifyToken, sessionFromReq, loginHandler, logoutHandler, sessionHandler, resetRateLimit, COOKIE, SESSION_MINUTES,
 } from '../../../api/_auth.js';
 
 const USERS = [{ username: 'admin', password: 'pw-admin', role: 'admin', name: 'Admin' }, { username: 'demo', password: 'pw-demo' }];
@@ -67,6 +67,13 @@ describe('session token', () => {
     const token = createToken(user, Date.now() - 9 * 3600 * 1000);
     expect(verifyToken(token)).toBeNull();
   });
+  it('lasts exactly 30 minutes from sign-in', () => {
+    const start = Date.now();
+    const token = createToken(user, start);
+    expect(verifyToken(token, start + 29 * 60 * 1000)).toEqual(user);
+    expect(verifyToken(token, start + 30 * 60 * 1000)).toBeNull();
+    expect(SESSION_MINUTES).toBe(30);
+  });
   it('rejects tokens signed with another secret, and everything when the secret is too short', () => {
     const token = createToken(user);
     process.env.SESSION_SECRET = 'y'.repeat(40);
@@ -93,6 +100,21 @@ describe('handlers', () => {
     const sres = mockRes();
     await sessionHandler({ headers: { cookie: cookieHeader } }, sres);
     expect(sres.statusCode).toBe(200);
+  });
+
+  it('issues a 30-minute cookie and tells the browser when it ends', async () => {
+    const before = Date.now();
+    const res = mockRes();
+    await loginHandler(mockReq('POST', { username: 'admin', password: 'pw-admin' }), res);
+    expect(res.headers['Set-Cookie']).toMatch(/Max-Age=1800(;|$)/);
+    const { expiresAt } = res.json();
+    expect(expiresAt).toBeGreaterThanOrEqual(before + 30 * 60 * 1000);
+    expect(expiresAt).toBeLessThanOrEqual(Date.now() + 30 * 60 * 1000);
+
+    const sres = mockRes();
+    await sessionHandler({ headers: { cookie: res.headers['Set-Cookie'].split(';')[0] } }, sres);
+    expect(sres.json().expiresAt).toBe(expiresAt);
+    expect(sres.json().user).not.toHaveProperty('expiresAt');
   });
 
   it('answers 401 for wrong credentials and no session', async () => {

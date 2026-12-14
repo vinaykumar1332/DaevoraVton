@@ -178,4 +178,28 @@ describe('normalizeNotes / normalizeView', () => {
     expect(normalizeView('upside-down')).toBe('front');
     expect(normalizeView(undefined)).toBe('front');
   });
+
+  it('product-only angle shots do not invent a model or mention a person', () => {
+    const bag = buildPrompt({
+      prompt: 'Show the handbag from a side profile on a clean studio backdrop.',
+      notes: [{ photo: 1, role: 'accessory', view: 'front' }],
+      usePhotos: [1],
+      outputView: 'side',
+      styling: { model: 'none', background: 'studio' },
+    });
+    expect(bag).toMatch(/standalone product shot with no person/i);
+    expect(bag).toMatch(/Product only, no model or person/i);
+    expect(bag).toMatch(/Final framing: side view of the product/i);
+    expect(bag).not.toMatch(/Add the accessory/i);
+
+    const jacket = buildPrompt({
+      prompt: 'Show the back view of this jacket as a product shot.',
+      notes: [{ photo: 1, role: 'garment', view: 'front' }],
+      usePhotos: [1],
+      outputView: 'back',
+      styling: { model: 'none', background: 'studio' },
+    });
+    expect(jacket).not.toMatch(/create one realistic model/i);
+    expect(jacket).toMatch(/Final framing: back view of the product/i);
+  });
 });

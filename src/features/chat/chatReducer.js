@@ -22,7 +22,7 @@ export function newChat(owner, now = Date.now()) {
   };
 }
 
-export const initialState = { loaded: false, order: [], chats: {}, activeId: null, run: null };
+export const initialState = { loaded: false, order: [], chats: {}, activeId: null, run: null, lastRun: null };
 
 const titleFrom = (text) => {
   const t = String(text ?? '').trim().replace(/\s+/g, ' ');
@@ -118,13 +118,19 @@ export function chatReducer(state, action) {
       return touch(state, action.chatId, () => ({ lastResult: action.lastResult }));
 
     case 'RUN_START':
-      return { ...state, run: { chatId: action.chatId, status: action.status ?? 'Thinking…', creating: !!action.creating, photo: action.photo ?? null, startedAt: action.now ?? Date.now() } };
+      return {
+        ...state,
+        run: { chatId: action.chatId, status: action.status ?? 'Thinking…', creating: !!action.creating, kind: action.kind ?? null, photo: action.photo ?? null, startedAt: action.now ?? Date.now() },
+      };
 
     case 'RUN_UPDATE':
       return state.run ? { ...state, run: { ...state.run, ...action.patch } } : state;
 
+    // lastRun says how the run that just ended went ('done' | 'failed' | 'stopped'), for the assistant's face.
     case 'RUN_END':
-      return { ...state, run: null };
+      return state.run
+        ? { ...state, run: null, lastRun: { chatId: state.run.chatId, kind: state.run.kind ?? null, outcome: action.outcome ?? 'done' } }
+        : { ...state, run: null };
 
     default:
       return state;

@@ -9,12 +9,16 @@
 //   APP_USERS                 (optional fallback when Supabase is not configured) JSON array of accounts
 //   SESSION_SECRET            random string, 32+ characters. Encrypts & authenticates the session cookie (AES-256-GCM).
 //
-// The session is an AES-256-GCM encrypted, HttpOnly, SameSite=Strict cookie that expires after SESSION_HOURS.
+// The session is an AES-256-GCM encrypted, HttpOnly, SameSite=Strict cookie that expires after SESSION_MINUTES.
 import crypto from 'node:crypto';
 import { getSupabaseAdmin, getSupabaseAuthClient, supabaseConfigured } from './_supabase.js';
 
 export const COOKIE = 'vton_session';
-export const SESSION_HOURS = 8;
+// Sessions are short: 30 minutes from sign-in, not renewed by activity. The browser signs out at the
+// same moment and warns shortly before (src/auth/context/AuthContext.jsx), but this server check is the real limit.
+export const SESSION_MINUTES = 30;
+export const SESSION_MS = SESSION_MINUTES * 60 * 1000;
+const SESSION_SECONDS = SESSION_MINUTES * 60;
 const MAX_FAILS = 5; // per client IP ...
 const FAIL_WINDOW_MS = 15 * 60 * 1000; // ... per 15 minutes (best effort: memory is per serverless instance)
 const USERNAME_RE = /^[a-zA-Z0-9_.-]{3,30}$/;
@@ -123,7 +127,7 @@ export function createToken(session, now = Date.now()) {
   const key = deriveKey(secret);
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  const plaintext = Buffer.from(JSON.stringify({ ...session, exp: now + SESSION_HOURS * 3600 * 1000 }), 'utf8');
+  const plaintext = Buffer.from(JSON.stringify({ ...session, exp: now + SESSION_MS }), 'utf8');
   const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()]);
   const tag = cipher.getAuthTag();
   return `${iv.toString('base64url')}.${encrypted.toString('base64url')}.${tag.toString('base64url')}`;
@@ -131,6 +135,19 @@ export function createToken(session, now = Date.now()) {
 
 /** Decrypt and verify an AES-256-GCM session token, returning the user payload or null. */
 export function verifyToken(token, now = Date.now()) {
+  const data = decodeToken(token, now);
+  if (!data) return null;
+  const out = { username: data.username, role: data.role, name: data.name };
+  if (data.id) out.id = data.id;
+  if (data.email) out.email = data.email;
+  return out;
+}
+
+/** When the session in this request ends (ms since epoch), or null. */
+export const sessionExpiresAt = (req, now = Date.now()) => decodeToken(parseCookies(req.headers.cookie)[COOKIE], now)?.exp ?? null;
+
+/** The full decrypted payload (including exp) of a valid, unexpired token, or null. */
+function decodeToken(token, now = Date.now()) {
   const secret = getSecret();
   if (!secret || typeof token !== 'string') return null;
   const parts = token.split('.');
@@ -147,10 +164,7 @@ export function verifyToken(token, now = Date.now()) {
     const decrypted = Buffer.concat([decipher.update(enc), decipher.final()]).toString('utf8');
     const data = JSON.parse(decrypted);
     if (!(data.exp > now)) return null;
-    const out = { username: data.username, role: data.role, name: data.name };
-    if (data.id) out.id = data.id;
-    if (data.email) out.email = data.email;
-    return out;
+    return data;
   } catch {
     return null;
   }
@@ -189,6 +203,11 @@ export async function validateSessionFromReq(req) {
 
 function cookie(req, value, maxAge) {
   return [`${COOKIE}=${value}`, 'Path=/', 'HttpOnly', 'SameSite=Strict', `Max-Age=${maxAge}`, isHttps(req) ? 'Secure' : ''].filter(Boolean).join('; ');
+}
+
+/** A new session for user: the Set-Cookie header, and when it ends (sent to the browser so it can sign out on time). */
+function issueSession(req, user, now = Date.now()) {
+  return { setCookie: cookie(req, createToken(user, now), SESSION_SECONDS), expiresAt: now + SESSION_MS };
 }
 
 /* ---------- login rate limit ---------- */
@@ -284,7 +303,8 @@ export async function loginHandler(req, res) {
       status: profile.status,
       credits: profile.credits,
     };
-    return send(res, 200, { user }, { 'Set-Cookie': cookie(req, createToken(user), SESSION_HOURS * 3600) });
+    const s = issueSession(req, user);
+    return send(res, 200, { user, expiresAt: s.expiresAt }, { 'Set-Cookie': s.setCookie });
   }
 
   // Fallback: env-var APP_USERS
@@ -295,7 +315,8 @@ export async function loginHandler(req, res) {
     return send(res, 401, { error: 'InvalidCredentials', message: 'Incorrect username or password.' });
   }
   fails.delete(ip);
-  send(res, 200, { user }, { 'Set-Cookie': cookie(req, createToken(user), SESSION_HOURS * 3600) });
+  const s = issueSession(req, user);
+  send(res, 200, { user, expiresAt: s.expiresAt }, { 'Set-Cookie': s.setCookie });
 }
 
 export async function signupHandler(req, res) {
@@ -385,7 +406,8 @@ export async function signupHandler(req, res) {
 
   if (status === 'active') {
     const user = { ...profile };
-    return send(res, 201, { ok: true, pending: false, user }, { 'Set-Cookie': cookie(req, createToken(user), SESSION_HOURS * 3600) });
+    const s = issueSession(req, user);
+    return send(res, 201, { ok: true, pending: false, user, expiresAt: s.expiresAt }, { 'Set-Cookie': s.setCookie });
   }
 
   return send(res, 201, {
@@ -401,7 +423,8 @@ export async function sessionHandler(req, res) {
   if (!user && parseCookies(req.headers.cookie)[COOKIE]) {
     return send(res, 200, { user: null }, { 'Set-Cookie': cookie(req, '', 0) });
   }
-  send(res, 200, { user });
+  // expiresAt lets the browser sign out at the right moment even when no API call is made.
+  send(res, 200, user ? { user, expiresAt: sessionExpiresAt(req) } : { user: null });
 }
 
 export async function logoutHandler(req, res) {

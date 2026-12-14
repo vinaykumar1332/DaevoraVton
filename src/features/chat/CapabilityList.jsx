@@ -1,9 +1,9 @@
 import { memo } from 'react';
-import { Camera, FileText, Footprints, Image, PersonStanding, Repeat, Scissors, Shirt, Sparkles, ZoomIn } from 'lucide-react';
+import { Camera, FileText, Footprints, Image, PersonStanding, Repeat, RotateCw, Scissors, Shirt, Sparkles, ZoomIn } from 'lucide-react';
 import { CAPABILITIES } from '@/lib/capabilities.js';
 import './capability-list.css';
 
-const ICONS = { Camera, FileText, Footprints, Image, PersonStanding, Repeat, Scissors, Shirt, Sparkles, ZoomIn };
+const ICONS = { Camera, FileText, Footprints, Image, PersonStanding, Repeat, RotateCw, Scissors, Shirt, Sparkles, ZoomIn };
 
 /** The feature list shown for "what can you do?". "Try" puts the example request in the composer. */
 function CapabilityList({ onPick }) {

@@ -9,7 +9,10 @@ import { QA_AREA_LABEL, QA_SOURCE_LABEL, QA_TARGET, qaTone } from '@/lib/qa.js';
 import CompareSlider from '@/components/common/CompareSlider.jsx';
 import { BOT_NAME } from '@/lib/bot.js';
 
-const KIND_LABEL = { upscale: 'Upscaled', cutout: 'Background removed' };
+const KIND_LABEL = { upscale: 'Upscaled', cutout: 'Background removed', angles: 'Multi-angle' };
+// Settings that change how the image looks (output width and file format do not).
+const VISUAL_KEYS = ['mirror', 'flipV', 'rotate', 'ratio', 'zoom', 'cx', 'cy', 'brightness', 'contrast', 'saturate'];
+const ANGLE_LABEL ={ front: 'Front', 'three-quarter': '3/4 view', side: 'Side', back: 'Back' };
 const RESOLUTIONS = [
   { id: '1k', label: '1K', width: 1024 },
   { id: '2k', label: '2K', width: 2048 },
@@ -21,7 +24,8 @@ const RESOLUTIONS = [
  * A generated image: live preview, quick tools, the full tools overlay, and download.
  * onTool(tool, src, opts) runs a dedicated module on this image ('upscale' | 'remove_background').
  */
-export default function ResultBubble({ m, onOpen, onTool, onRegenerate, onAttach, onFix, onFeedback, onRegenerateWith, busy = false }) {
+/* priority: the newest result, likely the largest thing on screen (LCP); older history images load lazily. */
+export default function ResultBubble({ m, botName = BOT_NAME, priority = false, onOpen, onTool, onRegenerate, onAttach, onFix, onFeedback, onRegenerateWith, busy = false }) {
   const [s, setS] = useState(DEFAULT_SETTINGS);
   const [preview, setPreview] = useState(null);
   const [imgReady, setImgReady] = useState(false);
@@ -54,11 +58,26 @@ export default function ResultBubble({ m, onOpen, onTool, onRegenerate, onAttach
   useEffect(() => () => clearTimeout(closeTimer.current), []);
 
   const urlRef = useRef(null);
-  const src = m.images[0];
+  // A multi-angle card shows every angle; the tools and the editor work on the one picked (Front by default).
+  const isAngles = m.kind === 'angles' && m.images.length > 1;
+  const [picked, setPicked] = useState(0);
+  const pickedIdx = isAngles && picked < m.images.length ? picked : 0;
+  const src = m.images[pickedIdx];
+  const angleName = (idx) => ANGLE_LABEL[m.angleLabels?.[idx]] ?? `Angle ${idx + 1}`;
+  const pickedName = isAngles ? angleName(pickedIdx) : null;
   const key = JSON.stringify(s);
 
   // The preview is re-rendered with the current settings, so what you see is what you download.
+  // With no edits the original image is shown as is: no canvas work on mount, so a long chat history
+  // stays responsive and the first painted image (often the LCP) is never swapped for a blob.
+  const edited = VISUAL_KEYS.some((k) => s[k] !== DEFAULT_SETTINGS[k]);
   useEffect(() => {
+    if (!edited) {
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+      urlRef.current = null;
+      setPreview(null);
+      return undefined;
+    }
     let alive = true;
     const t = setTimeout(async () => {
       try {
@@ -77,7 +96,7 @@ export default function ResultBubble({ m, onOpen, onTool, onRegenerate, onAttach
       clearTimeout(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src, key]);
+  }, [src, key, edited]);
 
   useEffect(() => () => urlRef.current && URL.revokeObjectURL(urlRef.current), []);
 
@@ -115,9 +134,9 @@ export default function ResultBubble({ m, onOpen, onTool, onRegenerate, onAttach
     <div className="msg bot">
       <AiAvatar className="avatar" still />
       <div className="msg-col">
-      <span className="msg-who" aria-hidden="true">{BOT_NAME}</span>
+      <span className="msg-who" aria-hidden="true">{botName}</span>
       <div className="bubble result">
-        <span className="sr-only">{BOT_NAME}: </span>
+        <span className="sr-only">{botName}: </span>
         <p>{m.text}</p>
         {(KIND_LABEL[m.kind] || m.seconds != null) && (
           <small className="gen-time">
@@ -129,6 +148,28 @@ export default function ResultBubble({ m, onOpen, onTool, onRegenerate, onAttach
           <div className="result-expired" role="note">
             This image is no longer available. Results are kept for about 3 days, so download the ones you want to keep.
           </div>
+        ) : isAngles ? (
+          <div className="angle-grid" role="group" aria-label={`${m.images.length} generated angles`}>
+            {m.images.map((imgUrl, idx) => {
+              const label = angleName(idx);
+              return (
+                <button
+                  key={`${imgUrl}-${idx}`}
+                  type="button"
+                  className={`angle-tile ${idx === pickedIdx ? 'on' : ''}`}
+                  aria-pressed={idx === pickedIdx}
+                  onClick={() => {
+                    setPicked(idx);
+                    onOpen(m.images, idx);
+                  }}
+                  aria-label={`Open ${label} full screen`}
+                >
+                  <img src={imgUrl} alt={`${label} product view`} loading={priority ? 'eager' : 'lazy'} decoding="async" />
+                  <span className="angle-badge">{label}</span>
+                </button>
+              );
+            })}
+          </div>
         ) : (
           <button
             type="button"
@@ -136,14 +177,25 @@ export default function ResultBubble({ m, onOpen, onTool, onRegenerate, onAttach
             onClick={() => (m.used?.length ? setCmpOpen(true) : onOpen(m.images, 0))}
             aria-label={m.used?.length ? 'Compare before and after' : 'Open image full screen'}
           >
-            <img src={preview ?? src} alt="Your look" className={preview ? 'ready' : 'loading'} loading="eager" decoding="async" onLoad={() => setImgReady(true)} onError={() => !preview && setExpired(true)} />
+            <img src={preview ?? src} alt="Your look" className={preview || !edited ? 'ready' : 'loading'} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} decoding="async" onLoad={() => setImgReady(true)} onError={() => !preview && setExpired(true)} />
             <span className="ai-tag">AI-generated</span>
           </button>
         )}
-        {m.images.length > 1 && <small className="muted">Showing 1 of {m.images.length}. Download saves all of them.</small>}
+        {!expired && !isAngles && m.images.length > 1 && <small className="muted">Showing 1 of {m.images.length}. Download saves all of them.</small>}
+        {!expired && isAngles && <small className="muted">Edit, upscale and cut-out work on the selected angle ({pickedName}). Tap an angle to pick it.</small>}
         {m.score?.match != null && m.score.match < QA_TARGET && (
           <p className="qa-note" role="status">
-            Quality check {m.score.match}%, below the {QA_TARGET}% target.{' '}
+            <span>
+              Quality check {m.score.match}%, below the {QA_TARGET}% target
+              {m.score.areas &&
+                (() => {
+                  const low = Object.entries(m.score.areas)
+                    .filter(([, v]) => v < QA_TARGET)
+                    .map(([k, v]) => `${QA_AREA_LABEL[k] ?? k} ${v}%`);
+                  return low.length ? ` (${low.join(', ')})` : '';
+                })()}
+              .{' '}
+            </span>
             <button type="button" className="qa-link" onClick={() => setQaOpen(true)}>See what is missing</button>
           </p>
         )}
@@ -153,7 +205,7 @@ export default function ResultBubble({ m, onOpen, onTool, onRegenerate, onAttach
             {!expired && onFeedback && <FeedbackBar feedback={m.feedback} busy={busy} onFeedback={onFeedback} onRegenerateWith={onRegenerateWith} />}
             <button type="button" className="rb-btn rb-btn-primary" onClick={() => setOpen(true)} aria-haspopup="dialog">
               <Pencil aria-hidden="true" />
-              Edit
+              {pickedName ? `Edit ${pickedName}` : 'Edit'}
             </button>
             <button type="button" className="rb-btn rb-btn-secondary" onClick={() => download()} disabled={saving}>
               <Download aria-hidden="true" />
@@ -282,7 +334,7 @@ export default function ResultBubble({ m, onOpen, onTool, onRegenerate, onAttach
           <div className={`pp-backdrop ${closing ? 'is-closing' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && close()}>
             <div className={`pp rso ${closing ? 'is-closing' : ''}`} role="dialog" aria-modal="true" aria-label="Edit this image">
               <header className="rso-head">
-                <b>Edit this image</b>
+                <b>{pickedName ? `Edit this image · ${pickedName}` : 'Edit this image'}</b>
                 <button type="button" className="rso-close" onClick={close} aria-label="Close editor" title="Close (Esc)">
                   <X aria-hidden="true" />
                 </button>

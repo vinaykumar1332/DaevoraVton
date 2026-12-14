@@ -29,4 +29,18 @@ describe('useAiMood', () => {
     rerender({ working: false, failed: true });
     expect(result.current).toBe('error');
   });
+
+  it('shows generation-specific expressions for angles, upscale, cutout, proud and stopped', () => {
+    const { result, rerender } = renderHook((p) => useAiMood(p), { initialProps: { working: true, creating: true, kind: 'angles' } });
+    expect(result.current).toBe('angles');
+    rerender({ working: true, creating: true, kind: 'upscale' });
+    expect(result.current).toBe('upscale');
+    rerender({ working: true, creating: true, kind: 'cutout' });
+    expect(result.current).toBe('cutout');
+    rerender({ working: false, creating: false });
+    expect(result.current).toBe('proud');
+    rerender({ working: true, creating: true, kind: 'look' });
+    rerender({ working: false, creating: false, stopped: true });
+    expect(result.current).toBe('stopped');
+  });
 });

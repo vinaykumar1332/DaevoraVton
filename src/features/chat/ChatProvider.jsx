@@ -110,16 +110,18 @@ export function ChatProvider({ children, onJobSettled }) {
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     dispatch({ type: 'RUN_START', chatId, ...start });
+    let outcome = 'done';
     try {
       await fn(ctrl.signal);
     } catch (e) {
       const stopped = ctrl.signal.aborted || e?.name === 'AbortError';
+      outcome = stopped ? 'stopped' : 'failed';
       const f = stopped ? null : friendlyError(e);
       if (messageId) dispatch({ type: 'MARK_FAILED', chatId, messageId, status: stopped ? 'stopped' : 'failed', error: f && `${f.title}. ${f.detail}` });
       else say(chatId, stopped ? 'Stopped. Send a message whenever you are ready.' : `${f.title}. ${f.detail}`);
     } finally {
       abortRef.current = null;
-      dispatch({ type: 'RUN_END' });
+      dispatch({ type: 'RUN_END', outcome });
       // Credits may have been used even if the job failed or was stopped after it was submitted.
       // A plain chat reply uses no FASHN credits, so the balance is only re-read after an image job.
       if (spentRef.current) settledRef.current?.();
@@ -130,7 +132,7 @@ export function ChatProvider({ children, onJobSettled }) {
   /** Calls the Upscale / Remove background module on one image and posts the result. */
   async function executeTool(chatId, tool, src, opts, signal) {
     const t = TOOLS[tool];
-    dispatch({ type: 'RUN_UPDATE', patch: { creating: true, photo: src, status: t.status(opts) } });
+    dispatch({ type: 'RUN_UPDATE', patch: { creating: true, kind: t.kind, photo: src, status: t.status(opts) } });
     const started = Date.now();
     spentRef.current = true;
     const out = await findWorkflow(t.workflow).run(t.values(src, opts), {
@@ -155,7 +157,7 @@ export function ChatProvider({ children, onJobSettled }) {
   /** Starts a FASHN look job, polls it, and posts the result. The engine prompt is built on the server. */
   async function runLook(chatId, { enginePrompt, prompt, images, roles = [], resolution, signal, attempt = 1, extraInstruction = null }) {
     const started = Date.now();
-    dispatch({ type: 'RUN_UPDATE', patch: { creating: true, photo: images[0] ?? null, status: 'Creating your look…' } });
+    dispatch({ type: 'RUN_UPDATE', patch: { creating: true, kind: 'look', photo: images[0] ?? null, status: 'Creating your look…' } });
     spentRef.current = true;
     const engine = extraInstruction ? `${enginePrompt}\n${extraInstruction}` : enginePrompt;
     const { jobId } = await backendStartAgentJob({ prompt: engine, images: images.slice(0, 6), resolution, generation_mode: 'balanced', signal });
@@ -189,6 +191,68 @@ export function ChatProvider({ children, onJobSettled }) {
     return { messageId, images, roles, resolution, prompt, enginePrompt, attempt, output: ex.images[0] };
   }
 
+  /** Runs multiple angle jobs in parallel and posts all generated angles in one result card. */
+  async function runAngleBatch(chatId, { angleJobs, prompt, images, resolution, signal, extraInstruction = null }) {
+    const started = Date.now();
+    const total = angleJobs.length;
+    let done = 0;
+    dispatch({ type: 'RUN_UPDATE', patch: { creating: true, kind: 'angles', photo: images[0] ?? null, status: `Generating ${total} angles in parallel (one image each)…` } });
+    spentRef.current = true;
+
+    const settled = await Promise.allSettled(
+      angleJobs.map(async (job) => {
+        const engine = extraInstruction ? `${job.enginePrompt}\n${extraInstruction}` : job.enginePrompt;
+        const { jobId } = await backendStartAgentJob({ prompt: engine, images: images.slice(0, 6), resolution, generation_mode: 'balanced', signal });
+        const final = await pollAgent(jobId, { signal });
+        const ex = extractAgentResults(final);
+        if (!ex.images.length) throw Object.assign(new Error('No image was returned'), { code: 'NoImageGenerated' });
+        done += 1;
+        dispatch({ type: 'RUN_UPDATE', patch: { status: `Generated ${done} of ${total} angles…` } });
+        return { view: job.view, url: ex.images[0], credits: ex.creditsUsed ?? 0 };
+      })
+    );
+
+    if (signal?.aborted) throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
+    const succeeded = settled.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+    if (!succeeded.length) {
+      const firstErr = settled.find((r) => r.status === 'rejected')?.reason;
+      throw firstErr ?? Object.assign(new Error('No image was returned'), { code: 'NoImageGenerated' });
+    }
+
+    const totalCredits = succeeded.reduce((sum, item) => sum + (item.credits || 0), 0);
+    const outImages = succeeded.map((item) => item.url);
+    const angleLabels = succeeded.map((item) => item.view);
+    const ranOutOfCredits = settled.some((r) => r.status === 'rejected' && r.reason?.code === 'OutOfCredits');
+    const missing = total - succeeded.length;
+    const text =
+      missing === 0
+        ? `Here are ${succeeded.length} angles of your product.`
+        : ranOutOfCredits
+          ? `Here are ${succeeded.length} of ${total} angles. You ran out of credits for the other ${missing}: each angle is a separate image.`
+          : `Here are ${succeeded.length} of ${total} angles. The other ${missing} could not be generated, so try Regenerate.`;
+    dispatch({
+      type: 'APPEND',
+      chatId,
+      message: {
+        id: uid(),
+        role: 'result',
+        kind: 'angles',
+        text,
+        images: outImages,
+        angleLabels,
+        prompt,
+        // Kept so Regenerate can run every angle again, not just the first one.
+        angleJobs: angleJobs.map(({ view, enginePrompt }) => ({ view, enginePrompt })),
+        engine: angleJobs[0]?.enginePrompt ?? '',
+        resolution,
+        used: images,
+        seconds: Math.round((Date.now() - started) / 1000),
+        credits: totalCredits || null,
+      },
+    });
+    dispatch({ type: 'SET_LAST_RESULT', chatId, lastResult: { url: outImages[0], prompt, resolution } });
+  }
+
   /**
    * Scores a finished look in the background and retries it once if it fails.
    * The chat is not held up: the result is already shown, and the run has ended.
@@ -220,7 +284,14 @@ export function ChatProvider({ children, onJobSettled }) {
   const regenerateWith = useCallback(
     (chatId, messageId, fixes) => {
       const msg = stateRef.current.chats[chatId]?.messages.find((m) => m.id === messageId);
-      if (!msg || msg.kind !== 'look' || !msg.engine || abortRef.current || !fixes?.trim()) return;
+      if (!msg || abortRef.current || !fixes?.trim()) return;
+      const extraInstruction = `Fix these problems from the user's feedback: ${fixes.trim().slice(0, 300)}`;
+      if (msg.kind === 'angles' && msg.angleJobs?.length) {
+        return withRun(chatId, { creating: true, kind: 'angles', photo: msg.used?.[0] ?? null, status: 'Creating the angles again…' }, (signal) =>
+          runAngleBatch(chatId, { angleJobs: msg.angleJobs, prompt: msg.prompt, images: msg.used ?? [], resolution: msg.resolution ?? RESULT_RESOLUTION, signal, extraInstruction })
+        );
+      }
+      if (msg.kind !== 'look' || !msg.engine) return;
       return withRun(chatId, { creating: true, photo: msg.used?.[0] ?? null, status: 'Creating your look…' }, (signal) =>
         runLook(chatId, {
           enginePrompt: msg.engine,
@@ -228,7 +299,7 @@ export function ChatProvider({ children, onJobSettled }) {
           images: msg.used ?? [],
           resolution: msg.resolution ?? RESULT_RESOLUTION,
           signal,
-          extraInstruction: `Fix these problems from the user's feedback: ${fixes.trim().slice(0, 300)}`,
+          extraInstruction,
         }).then((look) => checkInBackground(chatId, look))
       );
     },
@@ -240,7 +311,13 @@ export function ChatProvider({ children, onJobSettled }) {
   const regenerate = useCallback(
     (chatId, messageId) => {
       const msg = stateRef.current.chats[chatId]?.messages.find((m) => m.id === messageId);
-      if (!msg || msg.kind !== 'look' || !msg.engine || abortRef.current) return;
+      if (!msg || abortRef.current) return;
+      if (msg.kind === 'angles' && msg.angleJobs?.length) {
+        return withRun(chatId, { creating: true, kind: 'angles', photo: msg.used?.[0] ?? null, status: 'Creating the angles again…' }, (signal) =>
+          runAngleBatch(chatId, { angleJobs: msg.angleJobs, prompt: msg.prompt, images: msg.used ?? [], resolution: msg.resolution ?? RESULT_RESOLUTION, signal })
+        );
+      }
+      if (msg.kind !== 'look' || !msg.engine) return;
       return withRun(chatId, { creating: true, photo: msg.used?.[0] ?? null, status: 'Creating your look…' }, (signal) =>
         runLook(chatId, { enginePrompt: msg.engine, prompt: msg.prompt, images: msg.used ?? [], resolution: msg.resolution ?? RESULT_RESOLUTION, signal }).then((look) => checkInBackground(chatId, look))
       );
@@ -279,7 +356,7 @@ export function ChatProvider({ children, onJobSettled }) {
       const lastResult = chat.lastResult;
 
       const id = uid();
-      const reply = (text) => say(chatId, text, { turnOf: id });
+      const reply = (text, suggestions = []) => say(chatId, text, { turnOf: id, ...(suggestions?.length ? { suggestions } : {}) });
       dispatch({ type: 'APPEND', chatId, message: { id, role: 'user', text: clean, images: attached.map((p) => p.src), photoIds: attached.map((p) => p.id) } });
       dispatch({ type: 'ADD_PHOTOS', chatId, photos: attached });
 
@@ -332,9 +409,9 @@ export function ChatProvider({ children, onJobSettled }) {
 
         if (turn.action === 'help') return say(chatId, turn.reply, { turnOf: id, help: true });
         if (turn.action === 'catalog' && turn.listing) {
-          return say(chatId, turn.reply, { turnOf: id, listing: turn.listing });
+          return say(chatId, turn.reply, { turnOf: id, listing: turn.listing, ...(turn.suggestions?.length ? { suggestions: turn.suggestions } : {}) });
         }
-        reply(turn.reply);
+        reply(turn.reply, turn.action === 'generate' ? [] : turn.suggestions);
         if (turn.action !== 'generate') return;
 
         const images = [];
@@ -348,6 +425,11 @@ export function ChatProvider({ children, onJobSettled }) {
           images.push(seen[n - 1].src);
           roles.push(turn.image_roles?.[i] ?? 'other');
         });
+
+        if (turn.angleJobs?.length > 1) {
+          await runAngleBatch(chatId, { angleJobs: turn.angleJobs, prompt: turn.prompt, images, resolution: base?.resolution ?? RESULT_RESOLUTION, signal });
+          return;
+        }
 
         const look = await runLook(chatId, { enginePrompt: turn.enginePrompt, prompt: turn.prompt, images, roles, resolution: base?.resolution ?? RESULT_RESOLUTION, signal });
         checkInBackground(chatId, look);
@@ -400,7 +482,7 @@ export function ChatProvider({ children, onJobSettled }) {
     [send, runTool, resend, regenerate, owner]
   );
 
-  const value = useMemo(() => ({ state, active: state.chats[state.activeId] ?? null, run: state.run, ...actions }), [state, actions]);
+  const value = useMemo(() => ({ state, active: state.chats[state.activeId] ?? null, run: state.run, lastRun: state.lastRun, ...actions }), [state, actions]);
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }
 

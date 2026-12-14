@@ -11,6 +11,8 @@ const valid = {
   target_photo: null,
   photo_notes: [{ photo: 1, role: 'model', view: 'front', worn: null, logo: null, pattern: null, colors: null, fabric: null, details: null, logo_text: null, unclear: null, length: null, framing: 'full' }],
   output_view: 'front',
+  angles: [],
+  suggestions: [],
   styling: { tuck: null, sleeves: null, fit: null, pose: null, model: null, add: [], remove: [] },
 };
 

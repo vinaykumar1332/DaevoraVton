@@ -60,9 +60,14 @@ export const TURN_SCHEMA = {
     target_photo: { type: ['integer', 'null'] },
     photo_notes: { type: 'array', items: photoNote },
     output_view: { type: 'string', enum: VIEWS },
+    angles: { type: 'array', items: { type: 'string', enum: VIEWS } },
+    suggestions: { type: 'array', items: { type: 'string' } },
     styling,
   },
 };
+
+// Keep `required` in sync with `properties` for strict mode.
+TURN_SCHEMA.required = ['reply', 'action', 'prompt', 'use_photos', 'use_previous', 'resolution', 'target_photo', 'photo_notes', 'output_view', 'angles', 'suggestions', 'styling'];
 
 /** The response_format block sent with the chat request. */
 export const TURN_RESPONSE_FORMAT = {
@@ -92,6 +97,12 @@ export function parseTurnReply(text) {
   if (value.target_photo !== null && !isInt(value.target_photo)) return { ok: false, reason: 'target_photo invalid' };
   if (!Array.isArray(value.photo_notes)) return { ok: false, reason: 'photo_notes invalid' };
   if (!VIEWS.includes(value.output_view)) return { ok: false, reason: 'output_view invalid' };
+  if (value.angles !== undefined && (!Array.isArray(value.angles) || !value.angles.every((a) => VIEWS.includes(a)))) {
+    return { ok: false, reason: 'angles invalid' };
+  }
+  if (value.suggestions !== undefined && (!Array.isArray(value.suggestions) || !value.suggestions.every((s) => typeof s === 'string'))) {
+    return { ok: false, reason: 'suggestions invalid' };
+  }
   if (!value.styling || typeof value.styling !== 'object') return { ok: false, reason: 'styling invalid' };
   return { ok: true, value };
 }

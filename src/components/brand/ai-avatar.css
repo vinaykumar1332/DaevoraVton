@@ -39,7 +39,6 @@
 .ai-av-eyes {
   transition: opacity 0.25s var(--ds-ease), transform 0.35s var(--ds-spring);
 }
-/* hidden by default, shown by mood */
 .ai-av-joy,
 .ai-av-flat,
 .ai-av-dots,
@@ -49,7 +48,6 @@
   opacity: 0;
 }
 
-/* ---------- idle: breathing + blink + subtle cursor gaze ---------- */
 .ai-av[data-mood='idle'] .ai-av-body {
   animation: ai-breathe 4.8s ease-in-out infinite;
 }
@@ -64,7 +62,6 @@
   animation: ai-twinkle 4.8s ease-in-out infinite;
 }
 
-/* ---------- listening: looks down toward the composer ---------- */
 .ai-av[data-mood='listening'] .ai-av-eyes {
   transform: translate3d(calc(var(--gx) * 0.4 + 0.5px), calc(var(--gy) * 0.3 + 1.4px), 0);
 }
@@ -79,7 +76,6 @@
   animation: ai-twinkle 1.2s ease-in-out infinite;
 }
 
-/* ---------- thinking / processing: asymmetric "hmm" brows, glancing eyes, dots ---------- */
 .ai-av[data-mood='thinking'] .ai-av-brows {
   opacity: 0.95;
 }
@@ -111,7 +107,6 @@
   animation: ai-orbit 2.4s ease-in-out infinite;
 }
 
-/* ---------- creating: focused knit brows, scanning beam, sparkle spinning ---------- */
 .ai-av[data-mood='creating'] .ai-av-brows {
   opacity: 0.95;
 }
@@ -121,82 +116,146 @@
 .ai-av[data-mood='creating'] .ai-av-brow-r {
   transform: translateY(0.7px) rotate(-12deg);
 }
-.ai-av[data-mood='creating'] .ai-av-eye {
-  transform: scaleY(0.5);
+.ai-av[data-mood='creating'] .ai-av-eyes {
+  transform: scaleY(0.72);
 }
 .ai-av[data-mood='creating'] .ai-av-smile {
-  transform: scaleX(0.6);
+  opacity: 0;
+}
+.ai-av[data-mood='creating'] .ai-av-flat {
+  opacity: 0.85;
 }
 .ai-av[data-mood='creating'] .ai-av-scan {
-  animation: ai-scan 1.5s ease-in-out infinite;
+  opacity: 0.55;
+  animation: ai-scan 1.6s ease-in-out infinite;
 }
 .ai-av[data-mood='creating'] .ai-av-spark {
-  animation: ai-spin 1.3s linear infinite;
-}
-.ai-av[data-mood='creating'] .ai-av-hook {
-  animation: ai-swing 1.3s ease-in-out infinite;
-  transform-origin: 0% 100% !important;
+  animation: ai-spin 1.8s linear infinite;
 }
 
-/* ---------- happy: smiling eyes, blush and a bounce ---------- */
-.ai-av[data-mood='happy'] .ai-av-eye {
+/* angles: wide curious eyes scanning side-to-side + orbiting sparkle */
+.ai-av[data-mood='angles'] .ai-av-brows {
+  opacity: 0.9;
+  transform: translateY(-0.8px);
+}
+.ai-av[data-mood='angles'] .ai-av-eyes {
+  animation: ai-scan-eyes 1.8s ease-in-out infinite;
+}
+.ai-av[data-mood='angles'] .ai-av-body {
+  animation: ai-head-pan 2.2s ease-in-out infinite;
+}
+.ai-av[data-mood='angles'] .ai-av-scan {
+  opacity: 0.45;
+  animation: ai-scan 1.4s ease-in-out infinite;
+}
+.ai-av[data-mood='angles'] .ai-av-spark {
+  animation: ai-spin 1.4s linear infinite;
+}
+
+/* upscale: precision loupe squint + raised brow + crisp twinkle */
+.ai-av[data-mood='upscale'] .ai-av-brows {
+  opacity: 0.95;
+}
+.ai-av[data-mood='upscale'] .ai-av-brow-l {
+  transform: translateY(-1px) rotate(-8deg);
+}
+.ai-av[data-mood='upscale'] .ai-av-brow-r {
+  transform: translateY(0.4px) rotate(10deg);
+}
+.ai-av[data-mood='upscale'] .ai-av-eyes {
+  transform: scale(1.12) scaleY(0.75);
+}
+.ai-av[data-mood='upscale'] .ai-av-smile {
+  opacity: 0;
+}
+.ai-av[data-mood='upscale'] .ai-av-flat {
+  opacity: 0.9;
+}
+.ai-av[data-mood='upscale'] .ai-av-spark {
+  animation: ai-twinkle 0.8s ease-in-out infinite;
+}
+
+/* cutout: concentrated snip expression (one eye narrowed, subtle tilt) */
+.ai-av[data-mood='cutout'] .ai-av-eye-r {
+  transform: scaleY(0.2);
+}
+.ai-av[data-mood='cutout'] .ai-av-brows {
+  opacity: 0.9;
+}
+.ai-av[data-mood='cutout'] .ai-av-body {
+  animation: ai-nod 1.4s ease-in-out infinite;
+}
+.ai-av[data-mood='cutout'] .ai-av-spark {
+  animation: ai-orbit 1.6s ease-in-out infinite;
+}
+
+/* proud: big joyful finish after image generation */
+.ai-av[data-mood='proud'] .ai-av-eyes {
+  opacity: 0;
+}
+.ai-av[data-mood='proud'] .ai-av-joy {
+  opacity: 1;
+}
+.ai-av[data-mood='proud'] .ai-av-blush {
+  opacity: 0.45;
+}
+.ai-av[data-mood='proud'] .ai-av-body {
+  animation: ai-happy 0.65s var(--ds-spring) 2;
+}
+.ai-av[data-mood='proud'] .ai-av-spark {
+  animation: ai-twinkle 0.9s ease-in-out 3;
+}
+
+/* stopped: calm neutral pause */
+.ai-av[data-mood='stopped'] .ai-av-smile {
+  opacity: 0;
+}
+.ai-av[data-mood='stopped'] .ai-av-flat {
+  opacity: 0.85;
+}
+.ai-av[data-mood='stopped'] .ai-av-brows {
+  opacity: 0.7;
+  transform: translateY(0.5px);
+}
+
+@keyframes ai-scan-eyes {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-1.8px); }
+  75% { transform: translateX(1.8px); }
+}
+@keyframes ai-head-pan {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-3.5deg); }
+  75% { transform: rotate(3.5deg); }
+}
+
+.ai-av[data-mood='happy'] .ai-av-eyes {
   opacity: 0;
 }
 .ai-av[data-mood='happy'] .ai-av-joy {
   opacity: 1;
 }
-.ai-av[data-mood='happy'] .ai-av-brows {
-  opacity: 0.85;
-  transform: translateY(-0.9px);
-}
 .ai-av[data-mood='happy'] .ai-av-blush {
-  opacity: 0.22;
-}
-.ai-av[data-mood='happy'] .ai-av-smile {
-  transform: scale(1.25, 1.35);
+  opacity: 0.35;
 }
 .ai-av[data-mood='happy'] .ai-av-body {
-  animation: ai-bounce 0.7s var(--ds-spring) 2;
+  animation: ai-happy 0.65s var(--ds-spring) 1;
 }
 .ai-av[data-mood='happy'] .ai-av-spark {
-  animation: ai-pop 0.7s var(--ds-spring) 2;
+  animation: ai-twinkle 1.4s ease-in-out 2;
 }
 
-/* ---------- wink: interactive click/tap reaction ---------- */
-.ai-av[data-mood='wink'] .ai-av-eye-l {
-  transform: scaleY(0.14);
+.ai-av[data-mood='error'] {
+  color: var(--ds-danger);
 }
-.ai-av[data-mood='wink'] .ai-av-brows {
-  opacity: 0.9;
-}
-.ai-av[data-mood='wink'] .ai-av-brow-r {
-  transform: translateY(-1px) rotate(8deg);
-}
-.ai-av[data-mood='wink'] .ai-av-blush {
-  opacity: 0.22;
-}
-.ai-av[data-mood='wink'] .ai-av-smile {
-  transform: scale(1.2, 1.25) rotate(-4deg);
-}
-.ai-av[data-mood='wink'] .ai-av-body {
-  animation: ai-bounce 0.55s var(--ds-spring) 1;
-}
-.ai-av[data-mood='wink'] .ai-av-spark {
-  animation: ai-pop 0.6s var(--ds-spring) 1;
-}
-
-/* ---------- error: worried brows, flat eyes, flat mouth, a shake ---------- */
 .ai-av[data-mood='error'] .ai-av-brows {
-  opacity: 0.9;
+  opacity: 0.95;
 }
 .ai-av[data-mood='error'] .ai-av-brow-l {
-  transform: translateY(-0.4px) rotate(-14deg);
+  transform: translateY(-0.5px) rotate(-15deg);
 }
 .ai-av[data-mood='error'] .ai-av-brow-r {
-  transform: translateY(-0.4px) rotate(14deg);
-}
-.ai-av[data-mood='error'] .ai-av-eye {
-  transform: scaleY(0.35);
+  transform: translateY(-0.5px) rotate(15deg);
 }
 .ai-av[data-mood='error'] .ai-av-smile {
   opacity: 0;
@@ -205,115 +264,76 @@
   opacity: 1;
 }
 .ai-av[data-mood='error'] .ai-av-body {
-  animation: ai-shake 0.45s ease-in-out 2;
-}
-.ai-av[data-mood='error'] .ai-av-spark {
-  opacity: 0.35;
+  animation: ai-shake 0.45s ease-in-out 1;
 }
 
-/* repeated avatars in the log stay calm */
-.ai-av[data-still] *,
-.ai-av[data-still] .ai-av-body {
+.ai-av[data-mood='wink'] .ai-av-eye-r {
+  transform: scaleY(0.14);
+}
+.ai-av[data-mood='wink'] .ai-av-blush {
+  opacity: 0.3;
+}
+.ai-av[data-mood='wink'] .ai-av-body {
+  animation: ai-happy 0.55s var(--ds-spring) 1;
+}
+
+.ai-av[data-still='true'],
+.ai-av[data-still='true'] * {
   animation: none !important;
-  transform: none;
 }
 
 @keyframes ai-breathe {
-  50% {
-    transform: translateY(-0.6px) scale(1.02);
-  }
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
 }
 @keyframes ai-blink {
-  0%,
-  92%,
-  100% {
-    transform: scaleY(1);
-  }
-  95% {
-    transform: scaleY(0.1);
-  }
-}
-@keyframes ai-twinkle {
-  50% {
-    transform: scale(0.6) rotate(45deg);
-    opacity: 0.6;
-  }
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.08); }
 }
 @keyframes ai-nod {
-  50% {
-    transform: rotate(-3deg) translateY(0.4px);
-  }
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(2.5deg); }
 }
 @keyframes ai-glance {
-  0%,
-  100% {
-    transform: translate(1.2px, -1.4px);
-  }
-  50% {
-    transform: translate(-1.2px, -1.4px);
-  }
+  0%, 100% { transform: translateX(0); }
+  30% { transform: translateX(1.6px) translateY(-0.5px); }
+  70% { transform: translateX(-1.4px) translateY(-0.3px); }
 }
 @keyframes ai-dot {
-  50% {
-    transform: translateY(-1.2px);
-    opacity: 0.4;
-  }
-}
-@keyframes ai-orbit {
-  50% {
-    transform: translate(-2px, 1.5px) rotate(90deg) scale(0.8);
-  }
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-1.2px); }
 }
 @keyframes ai-scan {
-  0% {
-    transform: translateY(0);
-    opacity: 0;
-  }
-  15%,
-  85% {
-    opacity: 0.85;
-  }
-  100% {
-    transform: translateY(19px);
-    opacity: 0;
-  }
+  0%, 100% { transform: translateY(0); opacity: 0.2; }
+  50% { transform: translateY(16px); opacity: 0.65; }
 }
 @keyframes ai-spin {
-  to {
-    transform: rotate(360deg);
-  }
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
-@keyframes ai-swing {
-  50% {
-    transform: rotate(14deg);
-  }
+@keyframes ai-orbit {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-1.5px, 1.5px) scale(1.15); }
 }
-@keyframes ai-bounce {
-  40% {
-    transform: translateY(-2.5px) scale(1.04);
-  }
+@keyframes ai-twinkle {
+  0%, 100% { transform: scale(0.85); opacity: 0.65; }
+  50% { transform: scale(1.15); opacity: 1; }
 }
-@keyframes ai-pop {
-  40% {
-    transform: scale(1.5) rotate(45deg);
-  }
+@keyframes ai-happy {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.08) translateY(-1.5px); }
+  100% { transform: scale(1); }
 }
 @keyframes ai-shake {
-  25% {
-    transform: translateX(-1.2px) rotate(-3deg);
-  }
-  75% {
-    transform: translateX(1.2px) rotate(3deg);
-  }
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-2px); }
+  75% { transform: translateX(2px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ai-av *,
-  .ai-av .ai-av-body {
+  .ai-av,
+  .ai-av * {
     animation: none !important;
+    transition: none !important;
   }
-}
-:root[data-motion='reduce'] .ai-av *,
-:root[data-motion='reduce'] .ai-av .ai-av-body {
-  animation: none !important;
 }
