@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import PhotoPreview from '@/components/common/PhotoPreview.jsx';
 import QuickActionCard from '@/components/common/QuickActionCard.jsx';
 import {
-  ArrowUp, Check, CircleStop, Download, Eraser, Footprints, History, ImageIcon, Loader2, Maximize2, MessageSquare, Palette, Paperclip, Pencil,
-  PersonStanding, Plus, RotateCcw, Scan, Search, Shirt, Sparkles, Square, SquarePen, Table2, Trash2, TriangleAlert, X,
+  ArrowUp, Camera, Check, CircleStop, Download, Eraser, Footprints, History, ImageIcon, Loader2, Maximize2, MessageSquare, Palette, Paperclip, Pencil,
+  PersonStanding, Plus, RotateCcw, RotateCw, Scan, Search, Shirt, Sparkles, Square, SquarePen, Trash2, TriangleAlert, X,
 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover.jsx';
 import { Input } from '@/components/ui/input.jsx';
@@ -31,15 +31,19 @@ import CapabilityList from './CapabilityList.jsx';
 import OutOfCredits from '@/components/common/OutOfCredits.jsx';
 import { isOutOfCredits } from '@/lib/credits.js';
 import { uid } from './chatReducer.js';
+import { isPhotoChore } from '@/agents/suggestions.js';
 
 const MAX_PHOTOS = 8;
-const WELCOME_SUGGESTIONS = ['Dress a model in my garment', 'Put these shoes on the model', 'Change the background to a studio'];
-const PHOTO_SUGGESTIONS = ['Put these on the model', 'Use this as the background', 'Upscale this to 4K'];
+const WELCOME_SUGGESTIONS = ['Dress a model in my garment', 'Generate product angles', 'Change the background to a studio'];
+const PHOTO_SUGGESTIONS = ['Generate 4 product angles', 'Put these on the model', 'Use this as the background', 'Upscale this to 4K'];
+const PRODUCT_ANGLE_SUGGESTIONS = ['Generate 4 product angles', 'Show side & back view', 'Clean studio product shot', 'Write a catalogue listing'];
 const RESULT_SUGGESTIONS = ['Upscale to 4K', 'Remove the background', 'Change the colour', 'Different pose', 'Make it full body'];
 const MORE_SUGGESTIONS = ['Full body, front view', 'Plain grey studio background', 'Make the top and bottom match', 'Upscale and download'];
 
 // A small icon for each suggestion tag, picked from its words.
 const TAG_ICONS = [
+  // Whole words only: "back" must not catch "background", and "front view" keeps the framing icon.
+  [/\b(angles?|side|back|three-quarter|3\/4)\b/i, RotateCw],
   [/upscale|4k|hd/i, Maximize2],
   [/download/i, Download],
   [/remove the background/i, Eraser],
@@ -53,10 +57,12 @@ const TAG_ICONS = [
 const suggestIcon = (text) => TAG_ICONS.find(([re]) => re.test(text))?.[1] ?? Sparkles;
 
 /** Suggestions for the current moment, plus any that match what the user is typing. */
-function suggestFor(input, pending, lastResult, onlyWelcome) {
-  const base = pending.length ? PHOTO_SUGGESTIONS : lastResult ? RESULT_SUGGESTIONS : onlyWelcome ? WELCOME_SUGGESTIONS : [];
+function suggestFor(input, pending, lastResult, onlyWelcome, photoMeta = {}) {
+  const roles = pending.map((p) => photoMeta[p.id]?.role).filter(Boolean);
+  const hasProductOnly = pending.length > 0 && !roles.includes('model') && roles.some((r) => r === 'garment' || r === 'shoes' || r === 'accessory');
+  const base = pending.length ? (hasProductOnly ? PRODUCT_ANGLE_SUGGESTIONS : PHOTO_SUGGESTIONS) : lastResult ? RESULT_SUGGESTIONS : onlyWelcome ? WELCOME_SUGGESTIONS : [];
   const words = input.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
-  const typed = words.length ? [...RESULT_SUGGESTIONS, ...WELCOME_SUGGESTIONS, ...MORE_SUGGESTIONS].filter((s) => words.some((w) => s.toLowerCase().includes(w))) : [];
+  const typed = words.length ? [...PRODUCT_ANGLE_SUGGESTIONS, ...RESULT_SUGGESTIONS, ...WELCOME_SUGGESTIONS, ...MORE_SUGGESTIONS].filter((s) => words.some((w) => s.toLowerCase().includes(w))) : [];
   return [...new Set([...typed, ...base])].slice(0, 5);
 }
 
@@ -101,10 +107,10 @@ function tagsOf(meta) {
 // Quick-start cards for an empty chat. Each one either fills the composer or opens an existing page.
 const QUICK_ACTIONS = [
   { label: 'Try an outfit', hint: 'Dress a model in a garment', icon: Shirt, text: 'Dress a model in my garment' },
+  { label: 'Product angles', hint: 'Front, side, back & 3/4 views', icon: RotateCw, text: 'Generate 4 product angles on a studio background' },
   { label: 'Change background', hint: 'Studio or custom setting', icon: ImageIcon, text: 'Change the background to a studio' },
   { label: 'Upscale image', hint: 'Sharper, up to 4K', icon: Maximize2, text: 'Upscale this to 4K' },
   { label: 'Remove background', hint: 'Transparent cut-out', icon: Eraser, text: 'Remove the background' },
-  { label: 'Bulk generation', hint: 'Models × garments grid', icon: Table2, soon: true },
 ];
 
 function QuickActions({ mood, onPick, onOpenPage }) {
@@ -123,7 +129,7 @@ function QuickActions({ mood, onPick, onOpenPage }) {
 }
 
 export default function ChatStudio({ onNavigate, credits, onRequestCredits }) {
-  const { state, active, run, send, runTool, resend, regenerate, regenerateWith, setFeedback, stop, newChat, selectChat, deleteChat } = useChat();
+  const { state, active, run, lastRun, send, runTool, resend, regenerate, regenerateWith, setFeedback, stop, newChat, selectChat, deleteChat } = useChat();
   const [pending, setPending] = useState([]); // photos attached to the message being written
   const [photoMeta, setPhotoMeta] = useState({}); // { [photoId]: analysis } — populated async on upload
   const [photoSizes, setPhotoSizes] = useState({}); // { [photoId]: { w, h } } read when each thumbnail loads
@@ -138,14 +144,23 @@ export default function ChatStudio({ onNavigate, credits, onRequestCredits }) {
   const [atBottom, setAtBottom] = useState(true);
   const logRef = useRef(null);
   const fileRef = useRef(null);
+  const cameraRef = useRef(null);
+  const waitingSource = useRef('file');
   const [consented, setConsented] = useState(readConsent);
   const [askConsent, setAskConsent] = useState(false);
   const waitingFiles = useRef(null); // photos picked before the user agreed, added once they do
   // Opens the file picker, or asks for consent first.
   function openPicker() {
     if (locked) return;
+    waitingSource.current = 'file';
     if (!consented) return setAskConsent(true);
     fileRef.current?.click();
+  }
+  function openCamera() {
+    if (locked) return;
+    waitingSource.current = 'camera';
+    if (!consented) return setAskConsent(true);
+    cameraRef.current?.click();
   }
   function agreeToPhotos() {
     writeConsent();
@@ -154,7 +169,7 @@ export default function ChatStudio({ onNavigate, credits, onRequestCredits }) {
     const files = waitingFiles.current;
     waitingFiles.current = null;
     if (files) addFiles(files, { agreed: true });
-    else fileRef.current?.click();
+    else (waitingSource.current === 'camera' ? cameraRef : fileRef).current?.click();
   }
   const taRef = useRef(null);
 
@@ -165,8 +180,16 @@ export default function ChatStudio({ onNavigate, credits, onRequestCredits }) {
   const isEmpty = !busy && (active?.messages.length ?? 0) <= 1;
   const elapsed = useElapsed(run?.startedAt);
   // The assistant's face reacts: listening while you type, thinking / creating while it works, a smile or a wince when it ends.
-  const lastUser = active?.messages.findLast?.((m) => m.role === 'user');
-  const mood = useAiMood({ typing: !busy && input.trim().length > 0, working: busyHere, creating: busyHere && !!run?.creating, failed: lastUser?.status === 'failed' });
+  // How the last run in this chat ended (a Regenerate or a tool run has no user message of its own).
+  const ended = lastRun && active && lastRun.chatId === active.id ? lastRun.outcome : null;
+  const mood = useAiMood({
+    typing: !busy && input.trim().length > 0,
+    working: busyHere,
+    creating: busyHere && !!run?.creating,
+    kind: busyHere ? run?.kind : null,
+    failed: ended === 'failed',
+    stopped: ended === 'stopped',
+  });
 
   // A different chat starts with an empty composer, scrolled to the end.
   useEffect(() => {
@@ -254,10 +277,11 @@ export default function ChatStudio({ onNavigate, credits, onRequestCredits }) {
     send(active.id, text, pending, photoMeta, editOf);
     setPending([]);
     setPhotoMeta({});
-    setInput('');
+    if (textOverride == null) setInput(''); // a tapped chip keeps whatever the user was typing
   }
 
-  const suggestions = busy ? [] : suggestFor(input, pending, active.lastResult, false);
+  const newestResultId = active.messages.findLast?.((m) => m.role === 'result')?.id ?? null;
+  const suggestions = busy ? [] : suggestFor(input, pending, active.lastResult, false, photoMeta);
 
   return (
       <div
@@ -318,14 +342,23 @@ export default function ChatStudio({ onNavigate, credits, onRequestCredits }) {
               onOpenPage={(page) => onNavigate?.(page)}
             />
           )}
-          {!isEmpty && active.messages.filter((m) => m.id !== 'welcome').map((m) => (
+          {!isEmpty && active.messages.filter((m) => m.id !== 'welcome').map((m, idx, arr) => (
             <Message
               key={m.id}
               m={m}
+              isLatest={idx === arr.length - 1}
+              priority={m.id === newestResultId}
               busy={busy}
               onPick={(text) => {
                 setInput(text);
                 taRef.current?.focus();
+              }}
+              onQuickReply={(text) => {
+                if (blocked) return;
+                // A chip like "Upload a model photo" (from older chats) is something only the user can do: open the picker.
+                if (isPhotoChore(text)) return openPicker();
+                // Same path as typing it: photos already attached in the composer go with it.
+                submit(text);
               }}
               onOpen={(images, index) => setLightbox({ images, index })}
               onTool={(tool, src, opts) => runTool(active.id, { tool, src, ...opts })}
@@ -514,6 +547,17 @@ export default function ChatStudio({ onNavigate, credits, onRequestCredits }) {
                 <Paperclip aria-hidden="true" />
                 <span className="cbtn-label">Photos</span>
               </button>
+              <button
+                type="button"
+                className="cbtn"
+                aria-label="Take a photo"
+                data-tip="Take a photo with camera"
+                onClick={openCamera}
+                disabled={blocked || pending.length >= MAX_PHOTOS}
+              >
+                <Camera aria-hidden="true" />
+                <span className="cbtn-label">Camera</span>
+              </button>
               <button type="button" className="cbtn cbtn-text" onClick={enhance} disabled={!input.trim() || enhancing || blocked}>
                 {enhancing ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Sparkles aria-hidden="true" />}
                 {enhancing ? 'Improving…' : 'Improve'}
@@ -535,6 +579,17 @@ export default function ChatStudio({ onNavigate, credits, onRequestCredits }) {
             type="file"
             accept="image/jpeg,image/png,image/webp"
             multiple
+            hidden
+            onChange={(e) => {
+              addFiles(e.target.files);
+              e.target.value = '';
+            }}
+          />
+          <input
+            ref={cameraRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
             hidden
             onChange={(e) => {
               addFiles(e.target.files);
@@ -694,10 +749,10 @@ function TypewriterText({ text, animate }) {
   return <p>{shown}</p>;
 }
 
-function Message({ m, busy, onPick, onOpen, onTool, onRegenerate, onAttach, onResend, onFix, onFeedback, onRegenerateWith }) {
+function Message({ m, isLatest = false, priority = false, busy, onPick, onQuickReply, onOpen, onTool, onRegenerate, onAttach, onResend, onFix, onFeedback, onRegenerateWith }) {
   if (m.role === 'user') return <UserMessage m={m} busy={busy} onOpen={onOpen} onResend={onResend} />;
 
-  if (m.role === 'result') return <ResultBubble m={m} onOpen={onOpen} onTool={onTool} onRegenerate={onRegenerate} onAttach={onAttach} onFix={onFix} onFeedback={onFeedback} onRegenerateWith={onRegenerateWith} busy={busy} />;
+  if (m.role === 'result') return <ResultBubble m={m} priority={priority} onOpen={onOpen} onTool={onTool} onRegenerate={onRegenerate} onAttach={onAttach} onFix={onFix} onFeedback={onFeedback} onRegenerateWith={onRegenerateWith} busy={busy} />;
 
   const isFresh = typeof m.at === 'number' && Date.now() - m.at < 5000;
 
@@ -710,6 +765,19 @@ function Message({ m, busy, onPick, onOpen, onTool, onRegenerate, onAttach, onRe
           <span className="sr-only">{BOT_NAME}: </span>
           <TypewriterText text={m.text} animate={isFresh} />
         </div>
+        {isLatest && !busy && !m.help && m.suggestions?.length > 0 && (
+          <div className="quick-replies" role="group" aria-label="Suggested replies">
+            {[...new Set(m.suggestions)].map((s) => {
+              const Icon = isPhotoChore(s) ? Paperclip : suggestIcon(s);
+              return (
+                <button key={s} type="button" className="quick-reply" onClick={() => onQuickReply?.(s)}>
+                  <Icon aria-hidden="true" />
+                  {s}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {m.listing && <CatalogListing listing={m.listing} />}
         {m.help && <CapabilityList onPick={busy ? undefined : onPick} />}
       </div>
@@ -754,7 +822,7 @@ function UserMessage({ m, busy, onOpen, onResend }) {
             <div className="bubble-photos">
               {m.images.map((src, i) => (
                 <button key={i} type="button" className="in-thumb big" onClick={() => onOpen(m.images, i)} aria-label={`Open your photo ${i + 1} full screen`}>
-                  <img src={src} alt={`Your photo ${i + 1}`} />
+                  <img src={src} alt={`Your photo ${i + 1}`} loading="lazy" decoding="async" />
                 </button>
               ))}
             </div>
@@ -793,9 +861,14 @@ function UserMessage({ m, busy, onOpen, onResend }) {
 
         {unfinished && !editing && (
           <div className={`msg-issue ${m.status}`} id={issueId} role={m.status === 'failed' ? 'alert' : undefined}>
-            {m.status === 'failed' ? <TriangleAlert className="size-4 shrink-0" aria-hidden="true" /> : <CircleStop className="size-4 shrink-0" aria-hidden="true" />}
-            <span>{m.status === 'failed' ? `Not completed. ${m.error ?? 'Something went wrong.'}` : 'Stopped before it finished.'}</span>
-            <span className="msg-issue-actions">
+            <div className="msg-issue-head">
+              {m.status === 'failed' ? <TriangleAlert className="size-4 shrink-0" aria-hidden="true" /> : <CircleStop className="size-4 shrink-0" aria-hidden="true" />}
+              <b>{m.status === 'failed' ? 'Not completed' : 'Stopped'}</b>
+            </div>
+            <p className="msg-issue-detail">
+              {m.status === 'failed' ? (m.error ?? 'Something went wrong while generating. Please try again.') : 'Stopped before it finished.'}
+            </p>
+            <div className="msg-issue-actions">
               <button type="button" onClick={() => onResend()} disabled={busy}>
                 <RotateCcw className="size-3.5" aria-hidden="true" /> Retry
               </button>
@@ -811,7 +884,7 @@ function UserMessage({ m, busy, onOpen, onResend }) {
                   <Pencil className="size-3.5" aria-hidden="true" /> Edit
                 </button>
               )}
-            </span>
+            </div>
           </div>
         )}
       </div>

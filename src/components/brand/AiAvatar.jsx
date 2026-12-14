@@ -16,7 +16,7 @@ import './ai-avatar.css';
  *
  * `still` turns off animations and interactivity (for avatars repeated down the chat log).
  */
-export const AI_MOODS = Object.freeze(['idle', 'listening', 'thinking', 'creating', 'happy', 'error', 'wink']);
+export const AI_MOODS = Object.freeze(['idle', 'listening', 'thinking', 'creating', 'angles', 'upscale', 'cutout', 'proud', 'happy', 'stopped', 'error', 'wink']);
 
 function AiAvatar({ mood = 'idle', still = false, interactive = !still, className, label }) {
   const ref = useRef(null);

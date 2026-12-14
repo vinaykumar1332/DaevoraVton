@@ -18,6 +18,7 @@ export function preflight(plan, facts = []) {
   }
 
   const hasGarment = used.some((u) => u.fact.role === 'garment');
+  const hasProduct = hasGarment || used.some((u) => u.fact.role === 'shoes' || u.fact.role === 'accessory');
   // A person photo with no separate garment is fine when the request edits that photo itself:
   // a catalogue / new backdrop, a background photo, a new pose, or adding / removing things.
   const hasModel = used.some((u) => u.fact.role === 'model');
@@ -29,14 +30,14 @@ export function preflight(plan, facts = []) {
       styling.pose === 'reference' ||
       styling.add?.length > 0 ||
       styling.remove?.length > 0);
-  if (!usePrevious && !hasGarment && !editsOwnPhoto) {
-    return { ok: false, question: 'Which garment should I use? Please send a photo of the garment.' };
+  if (!usePrevious && !hasProduct && !editsOwnPhoto) {
+    return { ok: false, question: 'Which garment are we styling? Tap Photos or Camera to add a shot of it and I will take it from there.' };
   }
 
   if (styling.model === 'change') {
     const models = used.filter((u) => u.fact.role === 'model');
     if (models.length < 2) {
-      return { ok: false, question: 'Which person should I put in the look? Please send their photo.' };
+      return { ok: false, question: 'Which person should wear this look? Tap Photos or Camera to add a photo of them.' };
     }
   }
 

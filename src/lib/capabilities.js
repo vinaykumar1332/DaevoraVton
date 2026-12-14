@@ -5,6 +5,7 @@
 export const CAPABILITIES = [
   { id: 'tryon', icon: 'Shirt', title: 'Virtual try-on', text: 'Dress your model in any garment, keeping face, pose and background.', needs: 'Model photo + garment photo', example: 'Put this garment on my model' },
   { id: 'catalog-photo', icon: 'Camera', title: 'Catalogue photo', text: 'A clean studio product shot on a plain backdrop, ready for your store.', needs: 'Garment or outfit photo', example: 'Make a clean catalogue photo of this for my store' },
+  { id: 'product-angles', icon: 'RotateCw', title: 'Product angles', text: 'Generate front, side, back or 3/4 views from a single product photo.', needs: 'Product photo (bag, shoes, garment…)', example: 'Generate this product in different angles on a studio background' },
   { id: 'listing', icon: 'FileText', title: 'Catalogue listing', text: 'Title, descriptions, attributes, SEO meta and tags from a product photo.', needs: 'Product photo (bag, shoes, clothing…)', example: 'Write a catalogue listing with SEO tags for this product' },
   { id: 'background', icon: 'Image', title: 'Change background', text: 'Put the look in a new setting, or match a backdrop photo.', needs: 'Model photo (+ backdrop photo)', example: 'Change the background to a beach at sunset' },
   { id: 'swap', icon: 'Repeat', title: 'Model & outfit swap', text: 'Move an outfit onto another person, or swap the model.', needs: 'Two photos', example: 'Put this outfit on the person in the second photo' },

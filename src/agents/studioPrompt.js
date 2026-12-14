@@ -32,7 +32,7 @@ const TUCK = ['in', 'out'];
 const SLEEVES = ['down', 'rolled'];
 const FIT = ['loose', 'fitted'];
 const POSE = ['keep', 'change', 'reference'];
-const MODEL = ['keep', 'change'];
+const MODEL = ['keep', 'change', 'none'];
 
 const cleanItems = (v) =>
   (Array.isArray(v) ? v : [])
@@ -79,6 +79,10 @@ export function buildPrompt({ prompt, notes = [], usePhotos = [], usePrevious = 
   const backs = garments.filter((g) => g.view === 'back').map((g) => g.image);
   const angled = outputView === 'back' || outputView === 'side' || outputView === 'three-quarter';
 
+  const models = used.filter((n) => n.role === 'model');
+  const of = (role) => used.filter((n) => n.role === role).map((n) => n.image);
+  const productOnly = model === 'none' || (!models.length && !usePrevious && !garments.length && (of('shoes').length > 0 || of('accessory').length > 0));
+
   const rules = [];
   if (garments.length) {
     if (backs.length && fronts.length) {
@@ -86,10 +90,14 @@ export function buildPrompt({ prompt, notes = [], usePhotos = [], usePrevious = 
     }
     if (angled && !backs.length) {
       rules.push(
-        `The pose shows the ${outputView === 'back' ? 'back' : `${outputView} view`} of the person, but the garment photos (${list(fronts)}) show only the front. ` +
-          'Keep the person’s pose and work out the unseen back of the garment from how this kind of garment is made: the same fabric, colour, print scale and borders continue around the body ' +
-          '(for example a saree pallu drapes over the shoulder and falls down the back, a blouse or shirt has a plain back panel or yoke). ' +
-          'Do not copy front-only details to the back: no buttons, plackets, pockets, logos, front prints or text on the back.'
+        productOnly
+          ? `The shot shows the ${outputView === 'back' ? 'back' : `${outputView} view`} of the product, while the garment photos (${list(fronts)}) show only the front. ` +
+              'Work out the unseen angles from how this kind of garment is constructed: the same fabric, colour, print scale, seams and borders continue naturally around the garment. ' +
+              'Do not copy front-only details such as buttons, plackets, pockets, logos, front prints or text onto the back.'
+          : `The pose shows the ${outputView === 'back' ? 'back' : `${outputView} view`} of the person, but the garment photos (${list(fronts)}) show only the front. ` +
+              'Keep the person’s pose and work out the unseen back of the garment from how this kind of garment is made: the same fabric, colour, print scale and borders continue around the body ' +
+              '(for example a saree pallu drapes over the shoulder and falls down the back, a blouse or shirt has a plain back panel or yoke). ' +
+              'Do not copy front-only details to the back: no buttons, plackets, pockets, logos, front prints or text on the back.'
       );
     }
     if (!angled && backs.length && !fronts.length) {
@@ -99,7 +107,13 @@ export function buildPrompt({ prompt, notes = [], usePhotos = [], usePrevious = 
       );
     }
   }
-  if (angled) rules.push(`Final framing: ${outputView === 'back' ? 'back view' : `${outputView} view`}, matching the pose.`);
+  if (angled) {
+    rules.push(
+      productOnly
+        ? `Final framing: ${outputView === 'back' ? 'back view' : `${outputView} view`} of the product.`
+        : `Final framing: ${outputView === 'back' ? 'back view' : `${outputView} view`}, matching the pose.`
+    );
+  }
 
   // Tops are untucked unless the user asked for them tucked in (the source photo may show them tucked).
   const tops = garments.filter((g) => g.length === 'upper').map((g) => g.image);
@@ -138,24 +152,38 @@ export function buildPrompt({ prompt, notes = [], usePhotos = [], usePrevious = 
   if (unclear.length) rules.push(`Parts not visible in the photos, so do not invent them: ${unclear.join(' ')}`);
 
   // ---- whatever else the user sent: each kind of input gets its own instruction ----
-  const of = (role) => used.filter((n) => n.role === role).map((n) => n.image);
-  const models = used.filter((n) => n.role === 'model');
   const worn = garments.filter((g) => g.worn).map((g) => g.image);
   const flat = garments.filter((g) => g.view === 'flat-lay').map((g) => g.image);
 
-  if (garments.length && !models.length && !usePrevious) {
+  if (garments.length && !models.length && !usePrevious && !productOnly) {
     rules.push('No model photo was given: create one realistic model who suits these garments (fit, size and style), shown full body in a natural pose.');
   }
   if (worn.length) {
     rules.push(`${list(worn)} ${worn.length === 1 ? 'shows the garment' : 'show garments'} worn by someone else: copy only the garment, never that person’s face, body, pose or background.`);
   }
-  if (flat.length) rules.push(`${list(flat)} ${flat.length === 1 ? 'is a garment' : 'are garments'} laid flat: put ${flat.length === 1 ? 'it' : 'them'} on the body with a natural fit, drape and folds.`);
-  if (models.length) rules.push('Keep the framing of the model photo: the same crop and camera distance, showing the same part of the body, so the image ends where the model photo ends.');
+  if (flat.length && !productOnly) rules.push(`${list(flat)} ${flat.length === 1 ? 'is a garment' : 'are garments'} laid flat: put ${flat.length === 1 ? 'it' : 'them'} on the body with a natural fit, drape and folds.`);
+  if (models.length && !productOnly) rules.push('Keep the framing of the model photo: the same crop and camera distance, showing the same part of the body, so the image ends where the model photo ends.');
   if (of('background').length) {
-    rules.push(`Place the person in the setting from ${list(of('background'))}: match its light direction, colour and perspective, and keep the person and the outfit unchanged.`);
+    rules.push(
+      productOnly
+        ? `Place the product in the setting from ${list(of('background'))}: match its light direction, colour and perspective with a natural contact shadow, and keep the product unchanged. Product only, no person.`
+        : `Place the person in the setting from ${list(of('background'))}: match its light direction, colour and perspective, and keep the person and the outfit unchanged.`
+    );
   }
-  if (of('shoes').length) rules.push(`Replace the footwear with the shoes from ${list(of('shoes'))}, exactly as shown.`);
-  if (of('accessory').length) rules.push(`Add the accessory from ${list(of('accessory'))} exactly as shown, worn or held naturally.`);
+  if (of('shoes').length) {
+    rules.push(
+      productOnly
+        ? `${list(of('shoes'))} ${of('shoes').length === 1 ? 'shows' : 'show'} the footwear: render it as a standalone product shot with no person, keeping its exact shape, colour, material, sole, stitching and details.`
+        : `Replace the footwear with the shoes from ${list(of('shoes'))}, exactly as shown.`
+    );
+  }
+  if (of('accessory').length) {
+    rules.push(
+      productOnly
+        ? `${list(of('accessory'))} ${of('accessory').length === 1 ? 'shows' : 'show'} the product: render it as a standalone product shot with no person, keeping its exact shape, colour, material, hardware and details.`
+        : `Add the accessory from ${list(of('accessory'))} exactly as shown, worn or held naturally.`
+    );
+  }
   if (of('logo').length) {
     rules.push(
       `Print the logo from ${list(of('logo'))} onto the garment where the user asked (the chest if not stated): flat, at a realistic size, following the fabric folds, with clean edges and the logo’s original colours.`
@@ -179,15 +207,23 @@ export function buildPrompt({ prompt, notes = [], usePhotos = [], usePrevious = 
   if (models.length && garments.length) rules.push('Change only the garments listed in the request and the photos. Keep everything else the model wears exactly as in the model photo, and do not add any other garment.');
   if (!of('background').length) {
     if (background === 'studio') {
-      rules.push('Catalogue shot: replace the background with a plain light-grey seamless studio backdrop, soft even front lighting, a soft natural floor shadow and true-to-life garment colours. Keep the person and the outfit unchanged.');
+      rules.push(
+        productOnly
+          ? 'Catalogue product shot: place the product on a plain light-grey or white seamless studio backdrop with soft even studio lighting, a soft natural contact shadow and true-to-life colours. Product only, no model or person.'
+          : 'Catalogue shot: replace the background with a plain light-grey seamless studio backdrop, soft even front lighting, a soft natural floor shadow and true-to-life garment colours. Keep the person and the outfit unchanged.'
+      );
     } else if (background === 'change') {
-      rules.push('Replace the background with the setting described in the request, matching its light direction and colour on the person. Keep the person and the outfit unchanged.');
-    } else if (models.length) {
+      rules.push(
+        productOnly
+          ? 'Replace the background with the setting described in the request, matching its light direction and natural contact shadow on the product. Keep the product unchanged.'
+          : 'Replace the background with the setting described in the request, matching its light direction and colour on the person. Keep the person and the outfit unchanged.'
+      );
+    } else if (models.length && !productOnly) {
       rules.push('Keep the original background and lighting of the model photo.');
     }
   }
 
-  const keepIdentity = used.some((u) => u.role === 'model') && model !== 'change';
+  const keepIdentity = used.some((u) => u.role === 'model') && model !== 'change' && model !== 'none';
   return [String(prompt ?? '').trim(), rules.join(' '), keepIdentity ? HOUSE_RULES : HOUSE_RULES_NO_IDENTITY].filter(Boolean).join('\n\n').slice(0, 10000);
 }
 

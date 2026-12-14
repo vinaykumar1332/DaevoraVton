@@ -66,7 +66,9 @@ src/styles.css
 Sign-in is checked **on the server**, not in the browser:
 
 - `/api/login` checks the username and password against the `APP_USERS` environment variable and sets a signed,
-  `HttpOnly`, `SameSite=Strict` cookie that lasts 8 hours. There are no passwords in the JavaScript.
+  `HttpOnly`, `SameSite=Strict` cookie that lasts 30 minutes from sign-in (activity does not extend it). There are no
+  passwords in the JavaScript. The app warns 2 minutes before the end and returns to the sign-in page when it expires.
+  Change the length with `SESSION_MINUTES` in `api/_auth.js`.
 - The `/fashn` and `/openai` proxies refuse requests without that cookie, only forward the endpoints the app uses,
   and only allow the OpenAI models the app uses. Your API keys stay on the server.
 - After 5 wrong passwords from one address the login is blocked for 15 minutes (best effort: the counter lives in the
@@ -77,7 +79,7 @@ Local development uses the same rules (see `devApi()` in `vite.config.js`), so a
 (examples in `.env.example`) and restart `npm run dev`.
 
 Known limits: sessions are stateless, so signing out clears the cookie but a copied cookie works until it expires
-(8 hours); change `SESSION_SECRET` to end every session at once. Passwords are stored in plain text in the environment variable.
+(30 minutes); change `SESSION_SECRET` to end every session at once. Passwords are stored in plain text in the environment variable.
 Set spending limits in the FASHN and OpenAI dashboards, and rotate a key if it was ever committed or shared.
 
 ## Deploying to Vercel

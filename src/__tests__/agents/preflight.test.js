@@ -63,4 +63,9 @@ describe('person photo with no separate garment', () => {
   it('still asks for a garment when nothing about the photo changes', () => {
     expect(preflight(plan({}), facts)).toMatchObject({ ok: false, question: expect.stringMatching(/garment/) });
   });
+
+  it('allows standalone shoes or accessory product shots with no model', () => {
+    expect(preflight({ usePrevious: false, usePhotos: [1], outputView: 'side', styling: { model: 'none', background: 'studio' } }, [{ photo: 1, role: 'shoes', view: 'front' }]).ok).toBe(true);
+    expect(preflight({ usePrevious: false, usePhotos: [1], outputView: 'three-quarter', styling: { model: 'none', background: 'studio' } }, [{ photo: 1, role: 'accessory', view: 'front' }]).ok).toBe(true);
+  });
 });

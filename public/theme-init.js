@@ -12,4 +12,18 @@
   } catch (e) {
     /* storage blocked: light theme */
   }
+  // The sign-in page's model photo is its largest element (LCP). Start it now, while the HTML is still
+  // parsing, instead of after the JavaScript has loaded. Only where the hero shows (login.css: 1024px+).
+  try {
+    if (localStorage.getItem('fr.signedIn') !== '1' && matchMedia('(min-width: 1024px)').matches) {
+      var link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'image';
+      link.href = '/Images/login-model.jpg';
+      link.setAttribute('fetchpriority', 'high');
+      document.head.appendChild(link);
+    }
+  } catch (e) {
+    /* storage blocked: the image loads with the page */
+  }
 })();

@@ -108,4 +108,13 @@ describe('chatReducer', () => {
     expect(chatReducer(s, { type: 'RUN_END' }).run).toBeNull();
     expect(chatReducer({ ...s, run: null }, { type: 'RUN_UPDATE', patch: { creating: true } }).run).toBeNull();
   });
+
+  it('keeps the run kind and records how the run ended', () => {
+    let s = load();
+    s = chatReducer(s, { type: 'RUN_START', chatId: s.activeId, creating: true, kind: 'angles' });
+    expect(s.run.kind).toBe('angles');
+    const ended = chatReducer(s, { type: 'RUN_END', outcome: 'stopped' });
+    expect(ended.lastRun).toEqual({ chatId: s.activeId, kind: 'angles', outcome: 'stopped' });
+    expect(chatReducer(s, { type: 'RUN_END' }).lastRun.outcome).toBe('done');
+  });
 });

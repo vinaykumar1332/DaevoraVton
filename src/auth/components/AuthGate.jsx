@@ -1,21 +1,26 @@
-import { useEffect } from 'react';
+import { lazy, Suspense } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
-import LoginPage from './LoginPage.jsx';
 import PageLoader from '@/components/common/PageLoader.jsx';
 
-/** The app is shown only to a signed-in user. Everyone else sees the sign-in page. */
+/** Loads the sign-in screen's code. main.jsx starts it early for a browser that was signed out. */
+export const loadLoginPage = () => import('./LoginPage.jsx');
+const LoginPage = lazy(loadLoginPage);
+
+/**
+ * The app is shown only to a signed-in user. Everyone else sees the sign-in page.
+ *
+ * While the first session check runs:
+ * - a browser that was signed in last time sees the loader (no sign-in flash before the app);
+ * - everyone else gets the sign-in page straight away, without waiting for the server round trip,
+ *   so its content (the LCP) paints as early as possible. If the check finds a session, the app replaces it.
+ */
 export default function AuthGate({ children }) {
-  const { user, ready } = useAuth();
-  // Lets the pre-paint theme script (public/theme-init.js) pick light for the sign-in page.
-  useEffect(() => {
-    if (!ready) return;
-    try {
-      if (user) localStorage.setItem('fr.signedIn', '1');
-      else localStorage.removeItem('fr.signedIn');
-    } catch {
-      /* storage blocked */
-    }
-  }, [ready, user]);
-  if (!ready) return <PageLoader />;
-  return user ? children : <LoginPage />;
+  const { user, ready, likelySignedIn } = useAuth();
+  if (user) return children;
+  if (!ready && likelySignedIn) return <PageLoader />;
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <LoginPage />
+    </Suspense>
+  );
 }

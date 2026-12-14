@@ -100,6 +100,8 @@ export default defineConfig(({ mode }) => {
       globals: true,
       setupFiles: './src/__tests__/setup.js',
       css: false,
+      // jsdom start-up is heavy: too many parallel workers time out and every file fails to load.
+      maxWorkers: 2,
     },
     server: { port: 5173, proxy },
     preview: { port: 4173, proxy },
